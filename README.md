@@ -6,7 +6,9 @@
 
 این پروژه با اسکفولد پیش‌فرض **Laravel Go رسمی** و Laravel CLI ساخته شده است؛ Laravel Go در حال حاضر بتاست و ممکن است در نسخه‌های ۰.x تغییرات ناسازگار داشته باشد. اسکفولد شامل Inertia، React، TypeScript، Tailwind، Vite Plus، مدل و مهاجرت اولیهٔ کاربر، PostgreSQL و تست‌های نمونه است.
 
-این مرحله هنوز احراز هویت با کد ملی، صفحه‌ها و مسیرهای ورود/ثبت‌نام، یا انتقال قابلیت‌های دامنه‌ای و داده‌های سلامت را پیاده‌سازی نمی‌کند. پشتیبانی احراز هویت در خود framework وجود دارد، اما مسیرها و فرم‌های ورود باید در برنامه ساخته شوند.
+این مرحله ثبت‌نام، ورود و خروج با **کد ملی و گذرواژه** را اضافه می‌کند؛ صفحهٔ داشبورد فقط برای کاربران واردشده در دسترس است. رقم‌های فارسی و عربی به رقم لاتین تبدیل می‌شوند، کد ملی با طول و رقم کنترل اعتبارسنجی و یکتا نگه‌داری می‌شود، و گذرواژه با bcrypt هش می‌شود. ایمیل برای ثبت‌نام لازم نیست و مسیرهای ورود/ثبت‌نام محدودیت نرخ دارند.
+
+اعتبارسنجی رقم کنترل فقط شکل کد را بررسی می‌کند و مالکیت یا هویت واقعی شخص را ثابت نمی‌کند؛ در این نسخه هیچ سرویس رسمی یا تطبیق کد ملی و شمارهٔ موبایل وصل نیست. کاربران موجود در دیتابیس پیش از این مهاجرت، `national_id` خالی خواهند داشت و تا زمانی که جریان جداگانه و قابل‌اعتمادِ پیوند حساب اضافه نشود، با این روش وارد نمی‌شوند. هیچ حساب قدیمی به‌صورت خودکار به یک کد ملی نسبت داده نمی‌شود.
 
 ## پیش‌نیازها
 
@@ -49,9 +51,9 @@ npm run types:check
 npm run build
 ```
 
-## مرحلهٔ بعد: احراز هویت با کد ملی
+## گام بعد: تأیید هویت و پیوند حساب‌های قدیمی
 
-پیش از پیاده‌سازی باید روش اثبات هویت مشخص شود: **کد ملی + گذرواژه**، **کد ملی + کد یک‌بارمصرف پیامکی**، یا اتصال به **سرویس رسمی‌ای که تطبیق کد ملی و شمارهٔ موبایل را تأیید کند**. کد ملی به‌تنهایی راز یا مدرک اثبات هویت نیست؛ پیامک معمولی فقط دسترسی به شماره را نشان می‌دهد، مگر اینکه سرویس مربوطه مالکیت شماره را به کد ملی پیوند دهد. ورود پیامکی همچنین به انتخاب و پیکربندی ارائه‌دهندهٔ پیامک نیاز دارد.
+برای استفادهٔ واقعی، یک روش **تأیید هویت** لازم است (برای نمونه، سرویس رسمیِ تأیید تطبیق کد ملی و شمارهٔ موبایل) و باید جریان امنی برای پیوند حساب‌های قدیمی تعریف شود. در حال حاضر هیچ سرویس یا کلید محرمانهٔ اضافه‌ای برای اجرای برنامه لازم نیست؛ مهاجرت جدید با `laravel migrate` اجرا می‌شود.
 
 ## مجوزها
 
@@ -65,9 +67,11 @@ An isolated Go pilot for a gradual migration from `h-dashboard`. That repository
 
 ## Current milestone
 
-This project was generated from the official **Laravel Go** default scaffold with Laravel CLI. Laravel Go is currently in beta, and 0.x releases may include breaking changes. The scaffold includes Inertia, React, TypeScript, Tailwind, Vite Plus, a starter user model and migration, PostgreSQL, and sample tests.
+This project was generated from the official **Laravel Go** default scaffold with Laravel CLI. Laravel Go is currently in beta, and 0.x releases may include breaking changes. The project uses Inertia, React, TypeScript, Tailwind, Vite Plus, PostgreSQL, and Laravel Go's session authentication.
 
-National-ID authentication, login/registration pages and routes, health-domain features, and health-data migration are not implemented in this phase. The framework provides authentication support, but the application still needs its own login flows.
+This phase implements registration, login, and logout with **Iranian national ID and password**, plus a protected dashboard. Persian and Arabic-Indic digits normalize to Latin digits; the ID length and checksum are validated and the normalized value is unique. Passwords are bcrypt-hashed, email is optional, and login/registration submissions are throttled.
+
+The checksum verifies only the code's format, not the registrant's real-world identity. No official registry or national-ID/mobile match service is connected. Existing database users will have a null `national_id` after migration and cannot use this login flow until a separately verified account-linking process exists; old users are never linked automatically.
 
 ## Requirements and quick start
 
@@ -94,8 +98,8 @@ npm run types:check
 npm run build
 ```
 
-## Next: national-ID authentication
+## Next: identity verification and legacy account linking
 
-Before implementing it, choose the proof method: national ID plus password, national ID plus SMS one-time code, or an official service that verifies the national-ID/mobile-number match. A national ID by itself is not proof of identity; ordinary SMS proves access to a phone number unless a provider verifies its link to the national ID. SMS login also requires choosing and configuring a provider.
+Before production use, connect an identity-verification method (for example, an official service that verifies the national-ID/mobile-number match) and define a safe linking flow for existing accounts. No additional provider or secret is needed to run this phase; `laravel migrate` applies the new forward migration.
 
 The repository's original Apache-2.0 `LICENSE` is unchanged; `LICENSE.md` retains the MIT notice from the upstream Laravel scaffold.

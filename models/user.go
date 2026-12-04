@@ -10,7 +10,8 @@ import (
 type User struct {
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
-	Email           string     `json:"email"`
+	Email           *string    `json:"email"`
+	NationalID      *string    `json:"-"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
