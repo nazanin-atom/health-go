@@ -7,8 +7,8 @@ export default function Landing() {
                 <p className="text-sm font-semibold text-teal-700">پایلوت سلامت</p>
                 <h1 className="mt-4 text-3xl font-bold sm:text-4xl">نسخهٔ آزمایشی سامانهٔ سلامت</h1>
                 <p className="mt-5 max-w-2xl leading-7 text-slate-600">
-                    برای ادامه، با کد ملی و گذرواژه وارد شوید یا یک حساب آزمایشی بسازید. ثبت کد ملی در این مرحله هویت
-                    واقعی افراد را تأیید نمی‌کند.
+                    حساب‌های کاربری را مدیر سامانه می‌سازد. برای ورود به حساب خود، از کد ملی و گذرواژه استفاده کنید.
+                    ثبت کد ملی به‌تنهایی هویت واقعی فرد را تأیید نمی‌کند.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-3">
                     <Link
@@ -16,12 +16,6 @@ export default function Landing() {
                         className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white transition hover:bg-teal-800"
                     >
                         ورود
-                    </Link>
-                    <Link
-                        href="/register"
-                        className="rounded-lg border border-slate-300 px-5 py-3 font-semibold text-slate-800 transition hover:bg-slate-50"
-                    >
-                        ثبت‌نام
                     </Link>
                 </div>
             </section>

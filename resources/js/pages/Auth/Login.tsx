@@ -57,12 +57,7 @@ export default function Login() {
                     )}
                 </Form>
 
-                <p className="mt-6 text-center text-sm text-slate-600">
-                    حساب ندارید؟{' '}
-                    <Link href="/register" className="font-semibold text-teal-700 hover:text-teal-800">
-                        ثبت‌نام کنید
-                    </Link>
-                </p>
+                <p className="mt-6 text-center text-sm text-slate-600">برای ساخت حساب، با مدیر سامانه تماس بگیرید.</p>
             </section>
         </main>
     );

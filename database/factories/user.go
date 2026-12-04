@@ -20,3 +20,7 @@ var User = factory.New(func(fake *factory.Faker) models.User {
 func Unverified(_ *factory.Faker, user *models.User) {
 	user.EmailVerifiedAt = nil
 }
+
+func SuperAdmin(_ *factory.Faker, user *models.User) {
+	user.IsSuperAdmin = true
+}
