@@ -85,6 +85,25 @@ export default function Index({ users }: Props) {
                                     )}
                                 </div>
                                 <div>
+                                    <label htmlFor="mobile" className="mb-2 block text-sm font-medium">
+                                        شماره موبایل (اختیاری)
+                                    </label>
+                                    <input
+                                        id="mobile"
+                                        name="mobile"
+                                        type="tel"
+                                        inputMode="tel"
+                                        autoComplete="tel"
+                                        placeholder="09xxxxxxxxx یا ‎+989xxxxxxxxx"
+                                        dir="ltr"
+                                        className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-left outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                                    />
+                                    <p className="mt-2 text-xs text-slate-500">
+                                        فقط ساختار شماره بررسی می‌شود؛ تأیید پیامکی لازم نیست.
+                                    </p>
+                                    {errors.mobile && <p className="mt-2 text-sm text-red-700">{errors.mobile}</p>}
+                                </div>
+                                <div>
                                     <label htmlFor="password" className="mb-2 block text-sm font-medium">
                                         گذرواژه
                                     </label>

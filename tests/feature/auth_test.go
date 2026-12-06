@@ -33,6 +33,7 @@ func TestSuperAdminCanCreateUsersWhoCanLogIn(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{
 		"name":           "Mehdi",
 		"national_id":    validNationalID,
+		"mobile":         nil,
 		"is_super_admin": false,
 	})
 	client.AssertDatabaseCount("users", 2)
@@ -89,6 +90,34 @@ func TestSuperadminRejectsInvalidAndDuplicateNationalIDs(t *testing.T) {
 		"password_confirmation": {password},
 	}).AssertRedirectBackWithErrors("national_id")
 
+	client.AssertDatabaseCount("users", 2)
+}
+
+func TestAdminValidatesMobileFormatOnlyAndDoesNotRequireIt(t *testing.T) {
+	client := tests.New(t)
+	superAdmin := client.Create(factories.User.State(factories.SuperAdmin))
+
+	client.ActingAs(&superAdmin).From("/admin/users").Post("/admin/users", url.Values{
+		"name":                  {"Invalid Mobile"},
+		"national_id":           {"0013542419"},
+		"mobile":                {"٠٩١٢٣٤٥٦٧٨"},
+		"password":              {password},
+		"password_confirmation": {password},
+	}).AssertRedirectBackWithErrors("mobile")
+
+	client.ActingAs(&superAdmin).Post("/admin/users", url.Values{
+		"name":                  {"Mobile User"},
+		"national_id":           {"0013542419"},
+		"mobile":                {"+۹۸ (۹۱۲) ۳۴۵-۶۷۸۹"},
+		"password":              {password},
+		"password_confirmation": {password},
+	}).AssertRedirect("/admin/users")
+
+	client.AssertDatabaseHas("users", db.Values{
+		"name":        "Mobile User",
+		"national_id": "0013542419",
+		"mobile":      "09123456789",
+	})
 	client.AssertDatabaseCount("users", 2)
 }
 
