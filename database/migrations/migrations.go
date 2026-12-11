@@ -9,4 +9,6 @@ var All = []db.Migration{
 	{Name: "2026_12_04_000000_add_national_id_to_users_table", Run: addNationalIDToUsersTable},
 	{Name: "2026_12_04_000001_add_is_super_admin_to_users_table", Run: addIsSuperAdminToUsersTable},
 	{Name: "2026_12_06_000000_add_optional_mobile_to_users_table", Run: addOptionalMobileToUsersTable},
+	{Name: "2026_12_11_000000_create_units_table", Run: createUnitsTable},
+	{Name: "2026_12_11_000001_create_user_units_table", Run: createUserUnitsTable},
 }
