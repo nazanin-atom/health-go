@@ -2,13 +2,26 @@ package routes
 
 import (
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	"app/handlers/apitokens"
+	"app/handlers/units"
+	appmiddleware "app/middleware"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
+	route.Post("/tokens", apitokens.Store).
+		Name("api.tokens.store").
+		Middleware(appmiddleware.NormalizeNationalID{}, middleware.ThrottlePerMinute(5).WithBucket("api-token-issuance"))
+
+	api := route.Middleware(auth.Via(apitokens.User))
+	api.Get("/units", units.Index).Name("api.units.index")
+	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
 }
 
 func version(*web.Request) *web.Response {

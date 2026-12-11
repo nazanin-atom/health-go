@@ -12,7 +12,6 @@ import (
 	"app/handlers/adminusers"
 	"app/handlers/dashboard"
 	"app/handlers/sessions"
-	"app/handlers/units"
 	"app/handlers/welcome"
 	appmiddleware "app/middleware"
 )
@@ -28,7 +27,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
-		route.Get("/api/units", units.Index).Name("api.units.index")
 		route.Post("/logout", sessions.Destroy).Name("logout")
 
 		route.Get("/admin/users", adminusers.Index).Name("admin.users.index")

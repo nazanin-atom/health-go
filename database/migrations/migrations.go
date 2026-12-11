@@ -11,4 +11,5 @@ var All = []db.Migration{
 	{Name: "2026_12_06_000000_add_optional_mobile_to_users_table", Run: addOptionalMobileToUsersTable},
 	{Name: "2026_12_11_000000_create_units_table", Run: createUnitsTable},
 	{Name: "2026_12_11_000001_create_user_units_table", Run: createUserUnitsTable},
+	{Name: "2026_12_11_000002_create_api_tokens_table", Run: createAPITokensTable},
 }
