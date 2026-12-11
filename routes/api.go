@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/apitokens"
+	"app/handlers/profile"
 	"app/handlers/units"
 	appmiddleware "app/middleware"
 )
@@ -20,6 +21,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		Middleware(appmiddleware.NormalizeNationalID{}, middleware.ThrottlePerMinute(5).WithBucket("api-token-issuance"))
 
 	api := route.Middleware(auth.Via(apitokens.User))
+	api.Get("/me", profile.Show).Name("api.me")
 	api.Get("/units", units.Index).Name("api.units.index")
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
 }
