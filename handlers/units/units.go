@@ -30,3 +30,26 @@ func Index(r *web.Request) *web.Response {
 
 	return web.JSON(map[string]any{"data": units})
 }
+
+func Show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	query := model.Query[models.Unit]()
+
+	if !user.IsSuperAdmin {
+		unitIDs, err := db.Table("user_units").
+			WhereEq("user_id", user.ID).
+			Pluck[int64](r, "unit_id")
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		query = query.WhereIn("id", unitIDs)
+	}
+
+	unit, err := query.FromRoute(r, "unit")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": unit})
+}

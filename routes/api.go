@@ -23,6 +23,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	api := route.Middleware(auth.Via(apitokens.User))
 	api.Get("/me", profile.Show).Name("api.me")
 	api.Get("/units", units.Index).Name("api.units.index")
+	api.Get("/units/{unit}", units.Show).Name("api.units.show")
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
 }
 
