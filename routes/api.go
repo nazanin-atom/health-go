@@ -10,6 +10,7 @@ import (
 
 	"app/handlers/apitokens"
 	"app/handlers/profile"
+	"app/handlers/todos"
 	"app/handlers/units"
 	appmiddleware "app/middleware"
 )
@@ -24,6 +25,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Get("/me", profile.Show).Name("api.me")
 	api.Get("/units", units.Index).Name("api.units.index")
 	api.Get("/units/{unit}", units.Show).Name("api.units.show")
+	api.Post("/todos", todos.Store).Name("api.todos.store")
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
 }
 
