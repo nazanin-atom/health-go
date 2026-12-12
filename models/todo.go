@@ -1,6 +1,11 @@
 package models
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+)
 
 type Todo struct {
 	ID          int64      `json:"id"`
@@ -14,4 +19,13 @@ type Todo struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 
 	Unit *Unit `json:"unit,omitzero" model:"belongs_to"`
+}
+
+func CreateTodo() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(
+			user.HasAPITokenAbility(APITokenAbilityCalendar) &&
+				user.HasAPITokenAbility(APITokenAbilityTodosWrite),
+		)
+	}
 }

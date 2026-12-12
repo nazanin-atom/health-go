@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -31,6 +32,10 @@ func (f *StoreTodo) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.CreateTodo()); err != nil {
+		return web.Fail(err)
+	}
+
 	form, err := r.Validate[StoreTodo]()
 	if err != nil {
 		return web.Fail(err)

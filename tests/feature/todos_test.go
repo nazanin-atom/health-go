@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/database/factories"
+	"app/models"
 	"app/tests"
 )
 
@@ -22,7 +23,7 @@ func TestTodoStoreCreatesTodoForDirectUnitMember(t *testing.T) {
 	user, password := createAPITokenUser(t, client)
 	unit := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, unit.ID)
-	token := issueAPIToken(t, client, user, password)
+	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
 
 	client.WithToken(token).
 		PostJSON("/api/todos", todoRequest(unit.ID)).
@@ -44,12 +45,36 @@ func TestTodoStoreCreatesTodoForDirectUnitMember(t *testing.T) {
 	client.AssertDatabaseCount("todos", 1)
 }
 
+func TestTodoStoreRequiresCalendarAndWriteAbilities(t *testing.T) {
+	cases := []struct {
+		name      string
+		abilities []string
+	}{
+		{name: "calendar only", abilities: []string{models.APITokenAbilityCalendar}},
+		{name: "write only", abilities: []string{models.APITokenAbilityTodosWrite}},
+		{name: "no abilities"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := tests.New(t)
+			user, password := createAPITokenUser(t, client)
+			unit := client.Create(factories.Unit)
+			assignUserToUnit(t, client, user.ID, unit.ID)
+			token := issueAPIToken(t, client, user, password, tc.abilities...)
+
+			client.WithToken(token).PostJSON("/api/todos", todoRequest(unit.ID)).AssertForbidden()
+			client.AssertDatabaseEmpty("todos")
+		})
+	}
+}
+
 func TestTodoStoreIgnoresClientAuthorID(t *testing.T) {
 	client := tests.New(t)
 	user, password := createAPITokenUser(t, client)
 	unit := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, unit.ID)
-	token := issueAPIToken(t, client, user, password)
+	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
 	body := todoRequest(unit.ID)
 	body["user_id"] = int64(999999)
 
@@ -68,7 +93,7 @@ func TestTodoStoreAllowsSuperadminToUseAnyUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	unit := client.Create(factories.Unit)
-	token := issueAPIToken(t, client, user, password)
+	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
 
 	client.WithToken(token).
 		PostJSON("/api/todos", todoRequest(unit.ID)).
@@ -83,7 +108,7 @@ func TestTodoStoreHidesInaccessibleAndMissingUnits(t *testing.T) {
 	assigned := client.Create(factories.Unit)
 	outsideScope := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, assigned.ID)
-	token := issueAPIToken(t, client, user, password)
+	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
 
 	body := todoRequest(outsideScope.ID)
 	client.WithToken(token).
@@ -115,7 +140,7 @@ func TestTodoStoreRejectsInvalidInput(t *testing.T) {
 			user, password := createAPITokenUser(t, client)
 			unit := client.Create(factories.Unit)
 			assignUserToUnit(t, client, user.ID, unit.ID)
-			token := issueAPIToken(t, client, user, password)
+			token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
 			body := todoRequest(unit.ID)
 			tc.change(body)
 
@@ -130,7 +155,7 @@ func TestTodoStoreReturnsServerErrorWithoutPersistingWhenInsertFails(t *testing.
 	user, password := createAPITokenUser(t, client)
 	unit := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, unit.ID)
-	token := issueAPIToken(t, client, user, password)
+	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
 
 	_, err := db.Unprepared(client.Context(), `
 		CREATE OR REPLACE FUNCTION reject_todo_insert_for_test() RETURNS trigger

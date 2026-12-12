@@ -1,12 +1,22 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/db"
+)
+
+const (
+	APITokenAbilityCalendar   = "calendar"
+	APITokenAbilityTodosWrite = "todos:write"
+)
 
 type APIToken struct {
-	ID        int64     `json:"id"`
-	UserID    int64     `json:"user_id"`
-	TokenHash string    `json:"-"`
-	ExpiresAt time.Time `json:"expires_at"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        int64             `json:"id"`
+	UserID    int64             `json:"user_id"`
+	TokenHash string            `json:"-"`
+	Abilities db.JSON[[]string] `json:"abilities" db:",default"`
+	ExpiresAt time.Time         `json:"expires_at"`
+	CreatedAt time.Time         `json:"created_at"`
+	UpdatedAt time.Time         `json:"updated_at"`
 }

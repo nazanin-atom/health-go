@@ -119,13 +119,18 @@ func createAPITokenUser(t *testing.T, client *laraveltest.Client) (models.User, 
 	return user, password
 }
 
-func issueAPIToken(t *testing.T, client *laraveltest.Client, user models.User, password string) string {
+func issueAPIToken(t *testing.T, client *laraveltest.Client, user models.User, password string, abilities ...string) string {
 	t.Helper()
 
-	response := client.PostJSON("/api/tokens", map[string]any{
+	credentials := map[string]any{
 		"national_id": *user.NationalID,
 		"password":    password,
-	}).AssertCreated().AssertJSONPath("token_type", "Bearer")
+	}
+	if len(abilities) > 0 {
+		credentials["abilities"] = abilities
+	}
+
+	response := client.PostJSON("/api/tokens", credentials).AssertCreated().AssertJSONPath("token_type", "Bearer")
 	token := response.JSON[struct {
 		AccessToken string `json:"access_token"`
 	}]().AccessToken

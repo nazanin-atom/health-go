@@ -24,9 +24,15 @@ import (
 
 const tokenLifetime = 30 * 24 * time.Hour
 
+var supportedAbilities = []string{
+	models.APITokenAbilityCalendar,
+	models.APITokenAbilityTodosWrite,
+}
+
 type Credentials struct {
-	NationalID string `json:"national_id"`
-	Password   string `json:"password"`
+	NationalID string   `json:"national_id"`
+	Password   string   `json:"password"`
+	Abilities  []string `json:"abilities"`
 }
 
 func (f *Credentials) Rules() validation.Rules {
@@ -34,6 +40,7 @@ func (f *Credentials) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.NationalID, rule.Required, rule.Digits(10), nationalid.ValidationRule()),
 		rule.Field(&f.Password, rule.Required, hash.Password),
+		rule.Field(&f.Abilities, rule.In(supportedAbilities...)),
 	)
 }
 
@@ -67,6 +74,11 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 
+	abilities := form.Abilities
+	if abilities == nil {
+		abilities = []string{}
+	}
+
 	rawToken, err := newToken()
 	if err != nil {
 		return web.Fail(err)
@@ -75,6 +87,7 @@ func Store(r *web.Request) *web.Response {
 	token := models.APIToken{
 		UserID:    user.ID,
 		TokenHash: tokenHash(rawToken),
+		Abilities: db.NewJSON(abilities),
 		ExpiresAt: date.Now(r).Add(tokenLifetime),
 	}
 	if err := model.Create(r, &token); err != nil {
@@ -84,6 +97,7 @@ func Store(r *web.Request) *web.Response {
 	return web.Created(map[string]any{
 		"access_token": rawToken,
 		"token_type":   "Bearer",
+		"abilities":    token.Abilities.V,
 		"expires_at":   token.ExpiresAt,
 	})
 }
@@ -107,6 +121,9 @@ func User(r *web.Request) (*models.User, error) {
 	}
 
 	user, err := model.Query[models.User]().Find(r, token.UserID)
+	if err == nil {
+		user.APITokenAbilities = token.Abilities.V
+	}
 	return auth.Found(&user, err)
 }
 
