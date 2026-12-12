@@ -17,6 +17,7 @@ type User struct {
 	Password          string     `json:"-"`
 	RememberToken     *string    `json:"-"`
 	IsSuperAdmin      bool       `json:"is_super_admin" db:",default"`
+	CanAccessCalendar bool       `json:"can_access_calendar" db:",default"`
 	APITokenAbilities []string   `json:"-" db:"-"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
@@ -34,6 +35,19 @@ func (u *User) HasAPITokenAbility(ability string) bool {
 	}
 
 	return false
+}
+
+func (u *User) HasCalendarPermission() bool {
+	return u.IsSuperAdmin || u.CanAccessCalendar
+}
+
+func (u *User) CanIssueAPITokenAbility(ability string) bool {
+	switch ability {
+	case APITokenAbilityCalendar, APITokenAbilityTodosWrite:
+		return u.HasCalendarPermission()
+	default:
+		return false
+	}
 }
 
 func ManageUsers() auth.Ability[User] {

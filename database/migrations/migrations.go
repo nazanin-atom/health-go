@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "2026_12_11_000002_create_api_tokens_table", Run: createAPITokensTable},
 	{Name: "2026_12_12_000000_create_todos_table", Run: createTodosTable},
 	{Name: "2026_12_12_000001_add_abilities_to_api_tokens_table", Run: addAbilitiesToAPITokensTable},
+	{Name: "2026_12_12_000002_add_calendar_permission_to_users_table", Run: addCalendarPermissionToUsersTable},
 }

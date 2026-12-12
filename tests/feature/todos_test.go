@@ -21,6 +21,7 @@ func TestTodoStoreRequiresBearerToken(t *testing.T) {
 func TestTodoStoreCreatesTodoForDirectUnitMember(t *testing.T) {
 	client := tests.New(t)
 	user, password := createAPITokenUser(t, client)
+	grantCalendarPermission(t, client, &user)
 	unit := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, unit.ID)
 	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
@@ -59,6 +60,7 @@ func TestTodoStoreRequiresCalendarAndWriteAbilities(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := tests.New(t)
 			user, password := createAPITokenUser(t, client)
+			grantCalendarPermission(t, client, &user)
 			unit := client.Create(factories.Unit)
 			assignUserToUnit(t, client, user.ID, unit.ID)
 			token := issueAPIToken(t, client, user, password, tc.abilities...)
@@ -69,9 +71,27 @@ func TestTodoStoreRequiresCalendarAndWriteAbilities(t *testing.T) {
 	}
 }
 
+func TestTodoStoreRechecksAccountPermissionForExistingTokens(t *testing.T) {
+	client := tests.New(t)
+	user, password := createAPITokenUser(t, client)
+	grantCalendarPermission(t, client, &user)
+	unit := client.Create(factories.Unit)
+	assignUserToUnit(t, client, user.ID, unit.ID)
+	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
+
+	user.CanAccessCalendar = false
+	if err := model.Save(client.Context(), &user); err != nil {
+		t.Fatal(err)
+	}
+
+	client.WithToken(token).PostJSON("/api/todos", todoRequest(unit.ID)).AssertForbidden()
+	client.AssertDatabaseEmpty("todos")
+}
+
 func TestTodoStoreIgnoresClientAuthorID(t *testing.T) {
 	client := tests.New(t)
 	user, password := createAPITokenUser(t, client)
+	grantCalendarPermission(t, client, &user)
 	unit := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, unit.ID)
 	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
@@ -105,6 +125,7 @@ func TestTodoStoreAllowsSuperadminToUseAnyUnit(t *testing.T) {
 func TestTodoStoreHidesInaccessibleAndMissingUnits(t *testing.T) {
 	client := tests.New(t)
 	user, password := createAPITokenUser(t, client)
+	grantCalendarPermission(t, client, &user)
 	assigned := client.Create(factories.Unit)
 	outsideScope := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, assigned.ID)
@@ -138,6 +159,7 @@ func TestTodoStoreRejectsInvalidInput(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := tests.New(t)
 			user, password := createAPITokenUser(t, client)
+			grantCalendarPermission(t, client, &user)
 			unit := client.Create(factories.Unit)
 			assignUserToUnit(t, client, user.ID, unit.ID)
 			token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)
@@ -153,6 +175,7 @@ func TestTodoStoreRejectsInvalidInput(t *testing.T) {
 func TestTodoStoreReturnsServerErrorWithoutPersistingWhenInsertFails(t *testing.T) {
 	client := tests.New(t)
 	user, password := createAPITokenUser(t, client)
+	grantCalendarPermission(t, client, &user)
 	unit := client.Create(factories.Unit)
 	assignUserToUnit(t, client, user.ID, unit.ID)
 	token := issueAPIToken(t, client, user, password, models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite)

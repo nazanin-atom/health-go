@@ -30,6 +30,7 @@ func TestTokenIssuanceDefaultsToNoAbilities(t *testing.T) {
 func TestTokenIssuanceStoresRequestedAbilities(t *testing.T) {
 	client := tests.New(t)
 	user, password := createAPITokenUser(t, client)
+	grantCalendarPermission(t, client, &user)
 	abilities := []string{models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite}
 
 	response := client.PostJSON("/api/tokens", map[string]any{
@@ -56,6 +57,31 @@ func TestTokenIssuanceStoresRequestedAbilities(t *testing.T) {
 		if stored.Abilities.V[i] != ability {
 			t.Fatalf("expected abilities %v, got %v", abilities, stored.Abilities.V)
 		}
+	}
+}
+
+func TestTokenIssuanceRejectsAbilitiesWithoutAccountPermission(t *testing.T) {
+	cases := []struct {
+		name      string
+		abilities []string
+	}{
+		{name: "calendar", abilities: []string{models.APITokenAbilityCalendar}},
+		{name: "todos write", abilities: []string{models.APITokenAbilityTodosWrite}},
+		{name: "both", abilities: []string{models.APITokenAbilityCalendar, models.APITokenAbilityTodosWrite}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := tests.New(t)
+			user, password := createAPITokenUser(t, client)
+
+			client.PostJSON("/api/tokens", map[string]any{
+				"national_id": *user.NationalID,
+				"password":    password,
+				"abilities":   tc.abilities,
+			}).AssertForbidden()
+			client.AssertDatabaseEmpty("api_tokens")
+		})
 	}
 }
 

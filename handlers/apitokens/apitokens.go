@@ -64,6 +64,11 @@ func Store(r *web.Request) *web.Response {
 	if !hasher.CheckLogin(form.Password, user.Password) {
 		return web.Abort(http.StatusUnauthorized)
 	}
+	for _, ability := range form.Abilities {
+		if !user.CanIssueAPITokenAbility(ability) {
+			return web.Abort(http.StatusForbidden)
+		}
+	}
 	if hasher.NeedsRehash(user.Password) {
 		hashed, err := hasher.Make(form.Password)
 		if err != nil {

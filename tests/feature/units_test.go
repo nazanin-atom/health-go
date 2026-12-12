@@ -119,6 +119,14 @@ func createAPITokenUser(t *testing.T, client *laraveltest.Client) (models.User, 
 	return user, password
 }
 
+func grantCalendarPermission(t *testing.T, client *laraveltest.Client, user *models.User) {
+	t.Helper()
+	user.CanAccessCalendar = true
+	if err := model.Save(client.Context(), user); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func issueAPIToken(t *testing.T, client *laraveltest.Client, user models.User, password string, abilities ...string) string {
 	t.Helper()
 

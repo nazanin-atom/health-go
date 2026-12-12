@@ -24,7 +24,8 @@ type Todo struct {
 func CreateTodo() auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		return auth.Allow(
-			user.HasAPITokenAbility(APITokenAbilityCalendar) &&
+			user.HasCalendarPermission() &&
+				user.HasAPITokenAbility(APITokenAbilityCalendar) &&
 				user.HasAPITokenAbility(APITokenAbilityTodosWrite),
 		)
 	}
