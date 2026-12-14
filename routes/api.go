@@ -10,6 +10,7 @@ import (
 
 	"app/handlers/apitokens"
 	"app/handlers/calendarpermissions"
+	"app/handlers/hardware"
 	"app/handlers/persons"
 	"app/handlers/profile"
 	"app/handlers/todos"
@@ -30,6 +31,15 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Post("/persons", persons.Store).Name("api.persons.store")
 	api.Put("/persons/{person}", persons.Update).Name("api.persons.update")
 	api.Delete("/persons/{person}", persons.Destroy).Name("api.persons.destroy")
+	api.Get("/hardware", hardware.Index).Name("api.hardware.index")
+	api.Get("/hardware/stats", hardware.Stats).Name("api.hardware.stats")
+	api.Get("/hardware/{hardware}", hardware.Show).Name("api.hardware.show")
+	api.Post("/hardware", hardware.Store).Name("api.hardware.store")
+	api.Put("/hardware/{hardware}", hardware.Update).Name("api.hardware.update")
+	api.Patch("/hardware/{hardware}", hardware.Update).Name("api.hardware.patch")
+	api.Delete("/hardware/{hardware}", hardware.Destroy).Name("api.hardware.destroy")
+	api.Post("/hardware/bulk-mark", hardware.BulkMark).Name("api.hardware.bulk-mark")
+	api.Post("/hardware/bulk-delete", hardware.BulkDelete).Name("api.hardware.bulk-delete")
 	api.Get("/units", units.Index).Name("api.units.index")
 	api.Get("/units/{unit}", units.Show).Name("api.units.show")
 	api.Post("/units", units.Store).Name("api.units.store")
