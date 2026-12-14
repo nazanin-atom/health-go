@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/apitokens"
+	"app/handlers/calendarpermissions"
 	"app/handlers/profile"
 	"app/handlers/todos"
 	"app/handlers/units"
@@ -26,6 +27,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Get("/units", units.Index).Name("api.units.index")
 	api.Get("/units/{unit}", units.Show).Name("api.units.show")
 	api.Post("/todos", todos.Store).Name("api.todos.store")
+	api.Get("/admin/users/{user}/calendar-permission", calendarpermissions.Show).Name("api.admin.users.calendar-permission.show")
+	api.Put("/admin/users/{user}/calendar-permission", calendarpermissions.Update).Name("api.admin.users.calendar-permission.update")
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
 }
 
