@@ -10,6 +10,7 @@ import (
 
 	"app/handlers/apitokens"
 	"app/handlers/calendarpermissions"
+	"app/handlers/persons"
 	"app/handlers/profile"
 	"app/handlers/todos"
 	"app/handlers/units"
@@ -24,6 +25,11 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	api := route.Middleware(auth.Via(apitokens.User))
 	api.Get("/me", profile.Show).Name("api.me")
+	api.Get("/persons", persons.Index).Name("api.persons.index")
+	api.Get("/persons/{person}", persons.Show).Name("api.persons.show")
+	api.Post("/persons", persons.Store).Name("api.persons.store")
+	api.Put("/persons/{person}", persons.Update).Name("api.persons.update")
+	api.Delete("/persons/{person}", persons.Destroy).Name("api.persons.destroy")
 	api.Get("/units", units.Index).Name("api.units.index")
 	api.Get("/units/{unit}", units.Show).Name("api.units.show")
 	api.Post("/units", units.Store).Name("api.units.store")
