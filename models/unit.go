@@ -1,6 +1,11 @@
 package models
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+)
 
 type Unit struct {
 	ID        int64     `json:"id"`
@@ -9,4 +14,10 @@ type Unit struct {
 	IsActive  bool      `json:"is_active" db:",default"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func ManageUnits() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.IsSuperAdmin)
+	}
 }
