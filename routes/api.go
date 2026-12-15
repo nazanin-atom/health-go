@@ -15,6 +15,7 @@ import (
 	"app/handlers/persons"
 	"app/handlers/profile"
 	"app/handlers/ticketattachments"
+	"app/handlers/ticketcomments"
 	"app/handlers/tickets"
 	"app/handlers/todos"
 	"app/handlers/units"
@@ -68,6 +69,15 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Post("/tickets/{ticket}/assign", tickets.Assign).Name("api.tickets.assign")
 	api.Post("/tickets/{ticket}/accept", tickets.Accept).Name("api.tickets.accept")
 	api.Post("/tickets/{ticket}/complete", tickets.Complete).Name("api.tickets.complete")
+	api.Get("/tickets/{ticket}/comments", ticketcomments.Index).Name("api.tickets.comments.index")
+	api.Get("/tickets/{ticket}/comments/{comment}", ticketcomments.Show).Name("api.tickets.comments.show")
+	api.Get("/tickets/{ticket}/comments/{comment}/reactions", ticketcomments.Reactions).Name("api.tickets.comments.reactions")
+	api.Post("/tickets/{ticket}/comments", ticketcomments.Store).Name("api.tickets.comments.store")
+	api.Put("/tickets/{ticket}/comments/{comment}", ticketcomments.Update).Name("api.tickets.comments.update")
+	api.Patch("/tickets/{ticket}/comments/{comment}", ticketcomments.Update).Name("api.tickets.comments.patch")
+	api.Delete("/tickets/{ticket}/comments/{comment}", ticketcomments.Destroy).Name("api.tickets.comments.destroy")
+	api.Post("/tickets/{ticket}/comments/{comment}/react", ticketcomments.React).Name("api.tickets.comments.react")
+	api.Delete("/tickets/{ticket}/comments/{comment}/react", ticketcomments.Unreact).Name("api.tickets.comments.unreact")
 	api.Get("/admin/users/{user}/calendar-permission", calendarpermissions.Show).Name("api.admin.users.calendar-permission.show")
 	api.Put("/admin/users/{user}/calendar-permission", calendarpermissions.Update).Name("api.admin.users.calendar-permission.update")
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
