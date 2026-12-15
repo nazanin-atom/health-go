@@ -150,6 +150,7 @@ func TestHardwareBulkOperationsValidateWholeSelectionAndLimit(t *testing.T) {
 
 	client.WithToken(token).PostJSON(base+"/bulk-mark", map[string]any{"ids": []int64{first.ID, second.ID}, "mark": true}).
 		AssertOK().AssertJSONPath("count", 2)
+	client.AssertDatabaseCount("hardware_audits", 2)
 	client.AssertDatabaseHas("hardwares", db.Values{"id": first.ID, "mark": true})
 	client.AssertDatabaseHas("hardwares", db.Values{"id": second.ID, "mark": true})
 
@@ -169,6 +170,7 @@ func TestHardwareBulkOperationsValidateWholeSelectionAndLimit(t *testing.T) {
 
 	client.WithToken(token).PostJSON(base+"/bulk-delete", map[string]any{"ids": []int64{first.ID, second.ID}}).
 		AssertOK().AssertJSONPath("count", 2)
+	client.AssertDatabaseCount("hardware_audits", 4)
 	client.AssertDatabaseMissing("hardwares", db.Values{"id": first.ID})
 	client.AssertDatabaseMissing("hardwares", db.Values{"id": second.ID})
 }

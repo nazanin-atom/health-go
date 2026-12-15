@@ -17,4 +17,5 @@ var All = []db.Migration{
 	{Name: "2026_12_12_000002_add_calendar_permission_to_users_table", Run: addCalendarPermissionToUsersTable},
 	{Name: "2026_12_14_000000_create_persons_table", Run: createPersonsTable},
 	{Name: "2026_12_14_000001_create_hardwares_table", Run: createHardwaresTable},
+	{Name: "2026_12_15_000000_create_hardware_audits_table", Run: createHardwareAuditsTable},
 }

@@ -11,6 +11,7 @@ import (
 	"app/handlers/apitokens"
 	"app/handlers/calendarpermissions"
 	"app/handlers/hardware"
+	"app/handlers/hardwareaudits"
 	"app/handlers/persons"
 	"app/handlers/profile"
 	"app/handlers/todos"
@@ -33,6 +34,11 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Delete("/persons/{person}", persons.Destroy).Name("api.persons.destroy")
 	api.Get("/hardware", hardware.Index).Name("api.hardware.index")
 	api.Get("/hardware/stats", hardware.Stats).Name("api.hardware.stats")
+	api.Get("/hardware/{hardware}/audits", hardwareaudits.Index).Name("api.hardware.audits.index")
+	api.Get("/hardware/{hardware}/audits/export", hardwareaudits.Export).Name("api.hardware.audits.export")
+	api.Get("/hardware/{hardware}/audits/{audit}", hardwareaudits.Show).Name("api.hardware.audits.show")
+	api.Post("/hardware/{hardware}/audits/{audit}/rollback", hardwareaudits.Rollback).Name("api.hardware.audits.rollback")
+	api.Post("/hardware/audits/{audit}/restore-record", hardwareaudits.RestoreRecord).Name("api.hardware.audits.restore-record")
 	api.Get("/hardware/{hardware}", hardware.Show).Name("api.hardware.show")
 	api.Post("/hardware", hardware.Store).Name("api.hardware.store")
 	api.Put("/hardware/{hardware}", hardware.Update).Name("api.hardware.update")

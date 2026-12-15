@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -352,7 +353,13 @@ func Store(r *web.Request) *web.Response {
 	if form.Mark != nil {
 		hardware.Mark = *form.Mark
 	}
-	if err := model.Create(r, &hardware); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Create(ctx, &hardware); err != nil {
+			return err
+		}
+		return actions.RecordHardwareAudit(ctx, hardware.ID, auditUserID(r), "created", "api", actions.HardwareAuditCreatedChanges(hardware))
+	})
+	if err != nil {
 		if db.FailureOf(err) == db.ForeignKeyViolation {
 			return web.Invalid("n_code", "The selected person does not exist.")
 		}
@@ -386,13 +393,29 @@ func Update(r *web.Request) *web.Response {
 			return web.Invalid("n_code", "The selected person does not exist.")
 		}
 	}
-	if err := model.Update(r, &hardware, db.Values{
-		"n_code": form.NCode, "pc_name": form.PCName, "type": form.Type, "os": form.OS,
-		"ip_valid": form.IPValid, "ip_local": form.IPLocal, "mac": form.MAC, "net_type": form.NetType,
-		"switch": form.Switch, "port": form.Port, "vlan": form.VLAN, "motherboard": form.Motherboard,
-		"cpu": form.CPU, "ram": form.RAM, "hdd": form.HDD, "comments": form.Comments,
-		"shutdown": form.Shutdown, "mark": form.Mark, "clean_at": form.CleanAt,
-	}); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		current, err := model.Query[models.Hardware]().WhereEq("id", hardware.ID).LockForUpdate().First(ctx)
+		if err != nil {
+			return err
+		}
+		before := current
+		if err := model.Update(ctx, &current, db.Values{
+			"n_code": form.NCode, "pc_name": form.PCName, "type": form.Type, "os": form.OS,
+			"ip_valid": form.IPValid, "ip_local": form.IPLocal, "mac": form.MAC, "net_type": form.NetType,
+			"switch": form.Switch, "port": form.Port, "vlan": form.VLAN, "motherboard": form.Motherboard,
+			"cpu": form.CPU, "ram": form.RAM, "hdd": form.HDD, "comments": form.Comments,
+			"shutdown": form.Shutdown, "mark": form.Mark, "clean_at": form.CleanAt,
+		}); err != nil {
+			return err
+		}
+		hardware = current
+		changes := actions.HardwareAuditUpdatedChanges(before, current)
+		if len(changes) == 0 {
+			return nil
+		}
+		return actions.RecordHardwareAudit(ctx, current.ID, auditUserID(r), "updated", "api", changes)
+	})
+	if err != nil {
 		if db.FailureOf(err) == db.ForeignKeyViolation {
 			return web.Invalid("n_code", "The selected person does not exist.")
 		}
@@ -413,7 +436,17 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &hardware); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		current, err := model.Query[models.Hardware]().WhereEq("id", hardware.ID).LockForUpdate().First(ctx)
+		if err != nil {
+			return err
+		}
+		if err := actions.RecordHardwareAudit(ctx, current.ID, auditUserID(r), "deleted", "api", nil); err != nil {
+			return err
+		}
+		return model.Delete(ctx, &current)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]any{"success": true, "message": "Hardware deleted."})
@@ -468,6 +501,37 @@ func mutateBulk(r *web.Request, ids []int64, values db.Values, remove bool) erro
 		}
 		if len(rows) != len(ids) {
 			return errHardwareSelection
+		}
+		for _, row := range rows {
+			if remove {
+				changes := make([]models.HardwareAuditChange, 0)
+				for field, value := range actions.HardwareSnapshot(row) {
+					if field == "" || value == nil || actions.DisplayHardwareValue(value) == "—" {
+						continue
+					}
+					changes = append(changes, models.HardwareAuditChange{Field: field, Old: actions.StoredHardwareValue(value), New: "حذف شده"})
+				}
+				if err := actions.RecordHardwareAudit(ctx, row.ID, auditUserID(r), "bulk_delete", "bulk", changes); err != nil {
+					return err
+				}
+				continue
+			}
+			newMark := values["mark"].(bool)
+			if row.Mark == newMark {
+				continue
+			}
+			old := "خیر"
+			if row.Mark {
+				old = "بله"
+			}
+			newValue := "خیر"
+			if newMark {
+				newValue = "بله"
+			}
+			change := []models.HardwareAuditChange{{Field: "mark", Old: old, New: newValue}}
+			if err := actions.RecordHardwareAudit(ctx, row.ID, auditUserID(r), "bulk_mark", "bulk", change); err != nil {
+				return err
+			}
 		}
 		if remove {
 			_, err := db.Table("hardwares").WhereIn("id", ids).Delete(ctx)
@@ -547,4 +611,13 @@ func authorize(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return nil
+}
+
+func auditUserID(r *web.Request) *int64 {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return nil
+	}
+	id := user.ID
+	return &id
 }
