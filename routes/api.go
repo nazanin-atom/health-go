@@ -14,6 +14,7 @@ import (
 	"app/handlers/hardwareaudits"
 	"app/handlers/persons"
 	"app/handlers/profile"
+	"app/handlers/tickets"
 	"app/handlers/todos"
 	"app/handlers/units"
 	appmiddleware "app/middleware"
@@ -57,6 +58,14 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Put("/todos/{todo}", todos.Update).Name("api.todos.update")
 	api.Delete("/todos/{todo}", todos.Destroy).Name("api.todos.destroy")
 	api.Post("/todos/{todo}/toggle-complete", todos.ToggleComplete).Name("api.todos.toggle-complete")
+	api.Get("/tickets", tickets.Index).Name("api.tickets.index")
+	api.Get("/tickets/{ticket}", tickets.Show).Name("api.tickets.show")
+	api.Post("/tickets", tickets.Store).Name("api.tickets.store")
+	api.Put("/tickets/{ticket}", tickets.Update).Name("api.tickets.update")
+	api.Delete("/tickets/{ticket}", tickets.Destroy).Name("api.tickets.destroy")
+	api.Post("/tickets/{ticket}/assign", tickets.Assign).Name("api.tickets.assign")
+	api.Post("/tickets/{ticket}/accept", tickets.Accept).Name("api.tickets.accept")
+	api.Post("/tickets/{ticket}/complete", tickets.Complete).Name("api.tickets.complete")
 	api.Get("/admin/users/{user}/calendar-permission", calendarpermissions.Show).Name("api.admin.users.calendar-permission.show")
 	api.Put("/admin/users/{user}/calendar-permission", calendarpermissions.Update).Name("api.admin.users.calendar-permission.update")
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")

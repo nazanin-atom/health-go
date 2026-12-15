@@ -28,6 +28,8 @@ var supportedAbilities = []string{
 	models.APITokenAbilityCalendar,
 	models.APITokenAbilityTodosRead,
 	models.APITokenAbilityTodosWrite,
+	models.APITokenAbilityTicketsRead,
+	models.APITokenAbilityTicketsWrite,
 }
 
 type Credentials struct {

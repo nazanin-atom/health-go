@@ -7,6 +7,11 @@ import (
 	"go.laravel.com/auth"
 )
 
+const (
+	APITokenAbilityTicketsRead  = "tickets:read"
+	APITokenAbilityTicketsWrite = "tickets:write"
+)
+
 type User struct {
 	ID                int64      `json:"id"`
 	Name              string     `json:"name"`
@@ -45,6 +50,8 @@ func (u *User) CanIssueAPITokenAbility(ability string) bool {
 	switch ability {
 	case APITokenAbilityCalendar, APITokenAbilityTodosRead, APITokenAbilityTodosWrite:
 		return u.HasCalendarPermission()
+	case APITokenAbilityTicketsRead, APITokenAbilityTicketsWrite:
+		return u.IsSuperAdmin
 	default:
 		return false
 	}
