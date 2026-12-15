@@ -21,4 +21,5 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000000_add_ticket_support", Run: addTicketSupport},
 	{Name: "2026_12_16_000001_create_attachments_table", Run: createAttachmentsTable},
 	{Name: "2026_12_16_000002_create_ticket_comments", Run: createTicketComments},
+	{Name: "2026_12_16_000003_create_notifications_table", Run: createNotificationsTable},
 }

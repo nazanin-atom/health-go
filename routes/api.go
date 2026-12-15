@@ -12,6 +12,7 @@ import (
 	"app/handlers/calendarpermissions"
 	"app/handlers/hardware"
 	"app/handlers/hardwareaudits"
+	"app/handlers/notifications"
 	"app/handlers/persons"
 	"app/handlers/profile"
 	"app/handlers/ticketattachments"
@@ -29,6 +30,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		Middleware(appmiddleware.NormalizeNationalID{}, middleware.ThrottlePerMinute(5).WithBucket("api-token-issuance"))
 
 	api := route.Middleware(auth.Via(apitokens.User))
+	notificationThrottle := middleware.ThrottlePerMinute(60).WithBucket("api-user")
 	api.Get("/me", profile.Show).Name("api.me")
 	api.Get("/persons", persons.Index).Name("api.persons.index")
 	api.Get("/persons/{person}", persons.Show).Name("api.persons.show")
@@ -60,6 +62,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Put("/todos/{todo}", todos.Update).Name("api.todos.update")
 	api.Delete("/todos/{todo}", todos.Destroy).Name("api.todos.destroy")
 	api.Post("/todos/{todo}/toggle-complete", todos.ToggleComplete).Name("api.todos.toggle-complete")
+	api.Get("/notifications", notifications.Index).Name("api.notifications.index").Middleware(notificationThrottle)
+	api.Get("/notifications/unread-count", notifications.UnreadCount).Name("api.notifications.unread-count").Middleware(notificationThrottle)
+	api.Post("/notifications/{id}/read", notifications.MarkAsRead).Name("api.notifications.read").Middleware(notificationThrottle)
+	api.Post("/notifications/read-all", notifications.MarkAllRead).Name("api.notifications.read-all").Middleware(notificationThrottle)
 	api.Get("/tickets", tickets.Index).Name("api.tickets.index")
 	api.Get("/tickets/{ticket}", tickets.Show).Name("api.tickets.show")
 	api.Get("/tickets/{ticket}/attachments/{attachment}", ticketattachments.Show).Name("api.tickets.attachments.download")

@@ -7,9 +7,11 @@ import (
 )
 
 const (
-	APITokenAbilityCalendar   = "calendar"
-	APITokenAbilityTodosRead  = "todos:read"
-	APITokenAbilityTodosWrite = "todos:write"
+	APITokenAbilityCalendar           = "calendar"
+	APITokenAbilityTodosRead          = "todos:read"
+	APITokenAbilityTodosWrite         = "todos:write"
+	APITokenAbilityNotificationsRead  = "notifications:read"
+	APITokenAbilityNotificationsWrite = "notifications:write"
 )
 
 type APIToken struct {

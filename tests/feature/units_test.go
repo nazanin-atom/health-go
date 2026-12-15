@@ -102,9 +102,12 @@ func TestBearerTokenCanRevokeItself(t *testing.T) {
 
 func createAPITokenUser(t *testing.T, client *laraveltest.Client) (models.User, string) {
 	t.Helper()
+	return createAPITokenUserWithNationalID(t, client, "1234567891")
+}
 
+func createAPITokenUserWithNationalID(t *testing.T, client *laraveltest.Client, nationalID string) (models.User, string) {
+	t.Helper()
 	user := client.Create(factories.User)
-	nationalID := "1234567891"
 	password := "pilot-test-password"
 	hashed, err := hash.Make(client.Context(), password)
 	if err != nil {

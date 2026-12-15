@@ -1,6 +1,6 @@
 # شکاف‌های مهاجرت backend/API
 
-این یادداشت وضعیت پایلوت را پس از CRUD نوشتنی واحدها، `GET /api/units/{unit}`، CRUD و read API تیکت‌محور Todo، API مدیریت مجوز تقویم، API اشخاص، برش Hardware، چرخهٔ اصلی API تیکت، دانلود امن پیوست تیکت و API نظر/واکنش تیکت ثبت می‌کند. ماتریس قرارداد کامل در [`api-authorization-contract-matrix.md`](api-authorization-contract-matrix.md)، قرارداد Todo در [`todo-api-contract.md`](todo-api-contract.md) و قرارداد تقویم در [`calendar-permission-api.md`](calendar-permission-api.md) آمده است. `h-dashboard` فقط مرجع خواندنی بوده و تغییر نکرده است.
+این یادداشت وضعیت پایلوت را پس از CRUD نوشتنی واحدها، `GET /api/units/{unit}`، CRUD و read API تیکت‌محور Todo، API مدیریت مجوز تقویم، API اشخاص، برش Hardware، چرخهٔ اصلی API تیکت، دانلود امن پیوست تیکت، API نظر/واکنش تیکت و API اعلان‌ها ثبت می‌کند. ماتریس قرارداد کامل در [`api-authorization-contract-matrix.md`](api-authorization-contract-matrix.md)، قرارداد Todo در [`todo-api-contract.md`](todo-api-contract.md) و قرارداد تقویم در [`calendar-permission-api.md`](calendar-permission-api.md) آمده است. `h-dashboard` فقط مرجع خواندنی بوده و تغییر نکرده است.
 
 ## تفاوت‌های مهم با legacy
 
@@ -27,6 +27,8 @@
 - **نظرها و واکنش‌های Ticket:** جدول‌های `ticket_comments` و `ticket_comment_reactions` و ۹ عملیات API فهرست/جزئیات/ایجاد/ویرایش/حذف/واکنش اضافه شده‌اند. همهٔ مسیرها Bearer و `tickets:read/write` می‌خواهند؛ این abilityها فعلاً فقط برای superadmin صادر می‌شوند و داده برای بقیه به عضویت مستقیم `user_units` محدود است (superadmin bypass)، نه descendants. ویرایش فقط برای نویسنده و تا ۱۵ دقیقه است؛ حذف از سوی نویسنده یا superadmin کل زیرشاخه را در transaction soft-delete می‌کند و ردیف‌های reaction را نگه می‌دارد. unique index روی `(comment_id,user_id,reaction)` تکرار reaction را می‌بندد.
 - **محتوا و side effectهای comment:** API فقط `body` خام/متنی را می‌خواند و می‌دهد؛ `body_html` در schema/API target نیست، Markdown/HTML تولید نمی‌شود و کلاینت مسئول escape هنگام نمایش است. mention، reply و reaction notification به‌دلیل نبود integration مقصد و قرارداد payload منتقل نشده‌اند. داده‌های legacy comment/reaction نیز backfill نشده‌اند؛ migration صرفاً schema تازه می‌سازد.
 
+- **API اعلان‌ها:** چهار route فهرست، تعداد unread، علامت‌گذاری تکی و read-all با schema UUID-based و envelope صفحه‌بندی resource اضافه شده‌اند. توانایی‌های `notifications:read` و `notifications:write` از token جدا هستند؛ legacy صریحاً هر دو را برای کاربر عادی هم صادر می‌کند، و target فقط همان دو توانایی را به همهٔ کاربران احرازشده اجازهٔ درخواست می‌دهد. هر query و mutation به `user_id` توکن جاری محدود است و اعلانِ foreign/missing در mark-read هر دو 404 می‌شوند. چهار route target یک بودجهٔ مشترک ۶۰ درخواست در دقیقه برای هر کاربر دارند؛ legacy همان bucket را در همهٔ routeهای احرازشدهٔ API شریک می‌کند، پس target هنوز حد کلی API را بازتولید نمی‌کند. داده‌های legacy backfill نشده‌اند؛ تولید اعلان از جریان‌های ticket/comment، dedupe producer، invalidation cache و retention job هنوز منتقل نشده‌اند.
+
 
 ## کارهای باقی‌مانده
 
@@ -37,7 +39,7 @@
 - تصمیم‌گیری صریح دربارهٔ retention تاریخچهٔ audit؛ legacy بررسی‌شده policy مشخصی ارائه نمی‌کند و target فعلاً پاک‌سازی خودکار ندارد.
 - انتقال و تطبیق داده‌های Todo موجود؛ بررسی اینکه کدام روابط legacy مانند تیکت‌ها و invalidation گزارش باید در فازهای بعدی منتقل شوند.
 - تصمیم‌گیری دربارهٔ مجوزها و scope سازمانی Todo: grantهای `calendar` قدیمی، دسترسی descendantها، و تفاوت scope نقش‌ها با عضویت مستقیم `user_units`.
-- اضافه‌کردن مسیر مدیریتی صریح برای `units.can_receive_tickets` و مدل lifecycle/soft-delete کاربران پیش از اعطای assign به کاربران عادی؛ پیاده‌سازی `accessibleIds()` descendant/session override؛ تعریف upload/import و پیوند activity و cleanup فایل‌های attachment، task/Todo relationship و notificationها در فازهای جدا با قرارداد و تست.
+- اضافه‌کردن مسیر مدیریتی صریح برای `units.can_receive_tickets` و مدل lifecycle/soft-delete کاربران پیش از اعطای assign به کاربران عادی؛ پیاده‌سازی `accessibleIds()` descendant/session override؛ تعریف upload/import و پیوند activity و cleanup فایل‌های attachment، task/Todo relationship و تولید/ارسال اعلان‌ها در فازهای جدا با قرارداد و تست.
 - اتصال frontend جداگانه انجام می‌شود و در دامنهٔ این پایلوت backend/API نیست.
 
 `go test ./... -count=1`، `go vet ./...`، `go build ./...` و `git diff --check` موفق شدند. Feature testها روی یک دیتابیس PostgreSQL موقت و تازه اجرا شدند و `RefreshDatabase` migrationهای schema را از ابتدا اعمال کرد. فرمان مستقل `laravel migrate --seed` اجرا نشد، چون Laravel CLI در sandbox نصب نیست؛ seeder در این برش تغییری نکرده است.

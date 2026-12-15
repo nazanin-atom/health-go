@@ -28,6 +28,8 @@ var supportedAbilities = []string{
 	models.APITokenAbilityCalendar,
 	models.APITokenAbilityTodosRead,
 	models.APITokenAbilityTodosWrite,
+	models.APITokenAbilityNotificationsRead,
+	models.APITokenAbilityNotificationsWrite,
 	models.APITokenAbilityTicketsRead,
 	models.APITokenAbilityTicketsWrite,
 }
