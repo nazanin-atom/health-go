@@ -13,6 +13,7 @@ const (
 	APITokenAbilityNotificationsRead  = "notifications:read"
 	APITokenAbilityNotificationsWrite = "notifications:write"
 	APITokenAbilityReportsRead        = "reports:read"
+	APITokenAbilityHRRead             = "hr:read"
 )
 
 type APIToken struct {

@@ -15,6 +15,8 @@ type Unit struct {
 	CanReceiveTickets bool      `json:"-" db:",default"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
+
+	Persons []Person `json:"-" model:"has_many,foreign_key=u_id"`
 }
 
 func ManageUnits() auth.Ability[User] {

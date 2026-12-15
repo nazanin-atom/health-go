@@ -54,6 +54,8 @@ func (u *User) CanIssueAPITokenAbility(ability string) bool {
 		return u.HasCalendarPermission()
 	case APITokenAbilityTicketsRead, APITokenAbilityTicketsWrite, APITokenAbilityReportsRead:
 		return u.IsSuperAdmin
+	case APITokenAbilityHRRead:
+		return u.IsSuperAdmin
 	default:
 		return false
 	}
@@ -68,5 +70,11 @@ func ManageUsers() auth.Ability[User] {
 func ReadReports() auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		return auth.Allow(user.IsSuperAdmin && user.HasAPITokenAbility(APITokenAbilityReportsRead))
+	}
+}
+
+func ReadHR() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.IsSuperAdmin && user.HasAPITokenAbility(APITokenAbilityHRRead))
 	}
 }

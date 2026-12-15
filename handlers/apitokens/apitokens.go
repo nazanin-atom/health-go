@@ -33,6 +33,7 @@ var supportedAbilities = []string{
 	models.APITokenAbilityTicketsRead,
 	models.APITokenAbilityTicketsWrite,
 	models.APITokenAbilityReportsRead,
+	models.APITokenAbilityHRRead,
 }
 
 type Credentials struct {

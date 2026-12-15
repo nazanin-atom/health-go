@@ -12,6 +12,7 @@ import (
 	"app/handlers/calendarpermissions"
 	"app/handlers/hardware"
 	"app/handlers/hardwareaudits"
+	"app/handlers/hr"
 	"app/handlers/notifications"
 	"app/handlers/persons"
 	"app/handlers/profile"
@@ -38,6 +39,15 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Post("/persons", persons.Store).Name("api.persons.store")
 	api.Put("/persons/{person}", persons.Update).Name("api.persons.update")
 	api.Delete("/persons/{person}", persons.Destroy).Name("api.persons.destroy")
+	api.Get("/hr/org-chart", hr.OrgChart).Name("api.hr.org-chart")
+	api.Get("/hr/org-chart/expandable", hr.OrgChartExpandable).Name("api.hr.org-chart.expandable")
+	api.Get("/hr/org-chart/subtree/{unitId}", hr.OrgChartSubtree).Name("api.hr.org-chart.subtree")
+	api.Get("/hr/vacancies", hr.Vacancies).Name("api.hr.vacancies")
+	api.Get("/hr/personnel", hr.Personnel).Name("api.hr.personnel")
+	api.Get("/hr/personnel/{n_code}", hr.PersonDetail).Name("api.hr.personnel.show")
+	api.Get("/hr/analytics/headcount-trend", hr.HeadcountTrend).Name("api.hr.analytics.headcount-trend")
+	api.Get("/hr/analytics/vacancy-trend", hr.VacancyTrend).Name("api.hr.analytics.vacancy-trend")
+	api.Get("/hr/stats", hr.Stats).Name("api.hr.stats")
 	api.Get("/hardware", hardware.Index).Name("api.hardware.index")
 	api.Get("/hardware/stats", hardware.Stats).Name("api.hardware.stats")
 	api.Get("/hardware/{hardware}/audits", hardwareaudits.Index).Name("api.hardware.audits.index")
