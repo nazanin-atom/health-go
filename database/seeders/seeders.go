@@ -19,6 +19,7 @@ import (
 
 var All = []laravel.Seeder{
 	{Name: "superadmin", Run: superadmin},
+	{Name: "zabbix-devices", Run: zabbixDevices},
 }
 
 func superadmin(ctx context.Context) error {

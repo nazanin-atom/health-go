@@ -23,6 +23,7 @@ type User struct {
 	RememberToken     *string    `json:"-"`
 	IsSuperAdmin      bool       `json:"is_super_admin" db:",default"`
 	CanAccessCalendar bool       `json:"can_access_calendar" db:",default"`
+	CanAccessZabbix   bool       `json:"can_access_zabbix" db:",default"`
 	APITokenAbilities []string   `json:"-" db:"-"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
@@ -56,6 +57,8 @@ func (u *User) CanIssueAPITokenAbility(ability string) bool {
 		return u.IsSuperAdmin
 	case APITokenAbilityHRRead:
 		return u.IsSuperAdmin
+	case APITokenAbilityTrafficRead:
+		return u.HasZabbixPermission()
 	default:
 		return false
 	}

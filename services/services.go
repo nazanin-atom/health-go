@@ -5,6 +5,8 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+
+	zabbixclient "app/services/zabbix"
 )
 
 type InitialSuperAdmin struct {
@@ -15,6 +17,7 @@ type InitialSuperAdmin struct {
 
 type Services struct {
 	InitialSuperAdmin InitialSuperAdmin
+	Zabbix            zabbixclient.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -24,6 +27,7 @@ func New(env *config.Env, app *laravel.App) Services {
 			NationalID: env.String("SUPERADMIN_NATIONAL_ID", ""),
 			Password:   env.String("SUPERADMIN_PASSWORD", ""),
 		},
+		Zabbix: zabbixclient.NewClient(env.String("ZABBIX_URL", ""), env.String("ZABBIX_TOKEN", "")),
 	}
 }
 

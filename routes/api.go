@@ -22,6 +22,8 @@ import (
 	"app/handlers/tickets"
 	"app/handlers/todos"
 	"app/handlers/units"
+	"app/handlers/zabbix"
+	"app/handlers/zabbixpermissions"
 	appmiddleware "app/middleware"
 )
 
@@ -99,6 +101,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Delete("/tickets/{ticket}/comments/{comment}/react", ticketcomments.Unreact).Name("api.tickets.comments.unreact")
 	api.Get("/admin/users/{user}/calendar-permission", calendarpermissions.Show).Name("api.admin.users.calendar-permission.show")
 	api.Put("/admin/users/{user}/calendar-permission", calendarpermissions.Update).Name("api.admin.users.calendar-permission.update")
+	api.Get("/admin/users/{user}/zabbix-permission", zabbixpermissions.Show).Name("api.admin.users.zabbix-permission.show")
+	api.Put("/admin/users/{user}/zabbix-permission", zabbixpermissions.Update).Name("api.admin.users.zabbix-permission.update")
+	api.Get("/zabbix/traffic", zabbix.Traffic).Name("api.zabbix.traffic").Middleware(notificationThrottle)
+	api.Get("/zabbix/multi-latest", zabbix.MultiLatest).Name("api.zabbix.multi-latest").Middleware(notificationThrottle)
 	api.Delete("/tokens/current", apitokens.Destroy).Name("api.tokens.destroy")
 }
 
