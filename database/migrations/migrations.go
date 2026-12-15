@@ -19,4 +19,5 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000001_create_hardwares_table", Run: createHardwaresTable},
 	{Name: "2026_12_15_000000_create_hardware_audits_table", Run: createHardwareAuditsTable},
 	{Name: "2026_12_16_000000_add_ticket_support", Run: addTicketSupport},
+	{Name: "2026_12_16_000001_create_attachments_table", Run: createAttachmentsTable},
 }

@@ -14,6 +14,7 @@ import (
 	"app/handlers/hardwareaudits"
 	"app/handlers/persons"
 	"app/handlers/profile"
+	"app/handlers/ticketattachments"
 	"app/handlers/tickets"
 	"app/handlers/todos"
 	"app/handlers/units"
@@ -60,6 +61,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Post("/todos/{todo}/toggle-complete", todos.ToggleComplete).Name("api.todos.toggle-complete")
 	api.Get("/tickets", tickets.Index).Name("api.tickets.index")
 	api.Get("/tickets/{ticket}", tickets.Show).Name("api.tickets.show")
+	api.Get("/tickets/{ticket}/attachments/{attachment}", ticketattachments.Show).Name("api.tickets.attachments.download")
 	api.Post("/tickets", tickets.Store).Name("api.tickets.store")
 	api.Put("/tickets/{ticket}", tickets.Update).Name("api.tickets.update")
 	api.Delete("/tickets/{ticket}", tickets.Destroy).Name("api.tickets.destroy")
