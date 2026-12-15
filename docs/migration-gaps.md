@@ -31,6 +31,12 @@
 - **گزارش‌های Todo و Ticket:** `GET /api/reports/todos` و `GET /api/reports/tickets` aggregateهای target را با پنجرهٔ `days`، روزهای Jalali و zero-fill برمی‌گردانند. صدور و استفاده از `reports:read` فقط برای superadmin مجاز است؛ roleهای `manage_personnel`، grantهای حساب، descendant scope و current-unit override legacy قابل نگاشت امن نیستند. Todoهای بدون واحد فقط برای سازنده شمرده می‌شوند. `GET /api/reports/units` عمداً route ندارد، چون schema target مرز/نوع واحد و lookupهای لازم برای `with_boundary`, `without_boundary` و `by_type` را ندارد. cacheهای legacy TTL10 و انتقال/backfill داده نیز در target پیاده نشده‌اند.
 
 
+## برش GIS/API نقشه
+
+- **هشت endpoint نقشه هنوز در health-go route ندارند:** `GET /api/gis/units`, `/hardware`, `/tickets`, `/stats`, `/clusters`, `/diseases`, `/disease-stats` و `/disease-map`؛ قرارداد legacy و وضعیت هرکدام در ردیف‌های ۶۴–۷۱ [ماتریس API](api-authorization-contract-matrix.md) ثبت شده است. مدل/جدول `units` در target فقط `id`, `name`, `parent_id` و `is_active` دارد؛ مختصات `lat/lng`، نوع واحد، منطقه، مرز و PostGIS موجود نیست. بنابراین حتی نقشهٔ hardware و ticket که از واحد person می‌گذرند، مختصات معتبر ندارند. لایهٔ بیماری نیز به schema و داده‌های `patients`, `diseases`, `disease_cases`, `unit_populations`, region و boundary وابسته است که در target نیستند.
+- **مجوز GIS قابل نگاشت امن نیست:** همهٔ endpointهای legacy به `gis:read` و `map|bw` نیاز دارند؛ hardware علاوه بر آن `manage_hardware` و tickets یکی از `view_assigned_tickets` یا `view_all_tickets` را می‌خواهد. سه endpoint بیماری فقط همان gate گروهی را دارند و خروجی‌شان aggregate و PII-free است. target فقط `is_super_admin` و عضویت مستقیم `user_units` را می‌شناسد، `gis:read` را در فهرست abilityهای token ندارد و permissionهای `map`, `bw` و scope سازمانی descendant را مدل نمی‌کند. تبدیل `map|bw` به superadmin یا اتکا به abilityهای hardware/ticket به‌جای آن، دسترسی legacy را حدس می‌زند و ممکن است داده را بیش از مجاز افشا کند؛ بنابراین هیچ route یا ability GIS اضافه نشده است.
+- **پیش‌نیاز ادامه:** schema و backfill مختصات/مرز/نوع/منطقه و داده‌های بیماری و جمعیت؛ تصمیم صریح برای PostGIS و SRID و شاخص‌های مکانی؛ mapping حساب‌به‌حساب مجوز `map|bw` و scope descendant؛ و حفظ gateهای مستقل hardware و ticket. پس از این تصمیم‌ها، validation bbox/zoom، پاسخ‌های GeoJSON و aggregate، cache scope-aware و آزمون‌های مجوز، محدوده و PII باید همراه API پیاده شوند.
+
 ## کارهای باقی‌مانده
 
 - بررسی grantهای قدیمی به‌ازای هر حساب و اعمال mapping صریح با API سوپرادمین؛ این endpoint به دیتابیس legacy متصل نمی‌شود و grantها را خودکار وارد نمی‌کند. برای تیکت نیز mapping چهار permission و token abilityهای کاربر عادی لازم است؛ برای گزارش‌ها هم mapping امن `manage_personnel` و scope descendant/current-unit باید پیش از گسترش از superadmin تعریف شود.
@@ -42,6 +48,7 @@
 - تصمیم‌گیری دربارهٔ مجوزها و scope سازمانی Todo: grantهای `calendar` قدیمی، دسترسی descendantها، و تفاوت scope نقش‌ها با عضویت مستقیم `user_units`.
 - تکمیل schema و lookupهای boundary/type واحد، سپس طراحی امن `/api/reports/units`؛ تعریف migration/backfill داده‌های گزارش، scope سازمانی و cache/invalidation پیش از ادعای parity گزارش‌ها.
 - اضافه‌کردن مسیر مدیریتی صریح برای `units.can_receive_tickets` و مدل lifecycle/soft-delete کاربران پیش از اعطای assign به کاربران عادی؛ پیاده‌سازی `accessibleIds()` descendant/session override؛ تعریف upload/import و پیوند activity و cleanup فایل‌های attachment، task/Todo relationship و تولید/ارسال اعلان‌ها در فازهای جدا با قرارداد و تست.
+- پیش از افزودن API نقشه، پیش‌نیازهای GIS در بخش بالا را حل کنید؛ تا زمانی که schema و mapping مجوزها مصوب و قابل اجرا نشده‌اند، gate گروهی legacy را با superadmin یا abilityهای دیگر جایگزین نکنید.
 - اتصال frontend جداگانه انجام می‌شود و در دامنهٔ این پایلوت backend/API نیست.
 
 `go test ./... -count=1`، `go vet ./...`، `go build ./...` و `git diff --check` موفق شدند. Feature testها روی یک دیتابیس PostgreSQL موقت و تازه اجرا شدند و `RefreshDatabase` migrationهای schema را از ابتدا اعمال کرد. فرمان مستقل `laravel migrate --seed` اجرا نشد، چون Laravel CLI در sandbox نصب نیست؛ seeder در این برش تغییری نکرده است.
