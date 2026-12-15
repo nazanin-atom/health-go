@@ -1,6 +1,6 @@
 # شکاف‌های مهاجرت backend/API
 
-این یادداشت وضعیت پایلوت را پس از CRUD نوشتنی واحدها، `GET /api/units/{unit}`، CRUD و read API تیکت‌محور Todo، API مدیریت مجوز تقویم، API اشخاص، برش Hardware، چرخهٔ اصلی API تیکت، دانلود امن پیوست تیکت، API نظر/واکنش تیکت و API اعلان‌ها ثبت می‌کند. ماتریس قرارداد کامل در [`api-authorization-contract-matrix.md`](api-authorization-contract-matrix.md)، قرارداد Todo در [`todo-api-contract.md`](todo-api-contract.md) و قرارداد تقویم در [`calendar-permission-api.md`](calendar-permission-api.md) آمده است. `h-dashboard` فقط مرجع خواندنی بوده و تغییر نکرده است.
+این یادداشت وضعیت پایلوت را پس از CRUD نوشتنی واحدها، `GET /api/units/{unit}`، CRUD و read API تیکت‌محور Todo، API مدیریت مجوز تقویم، API اشخاص، برش Hardware، چرخهٔ اصلی API تیکت، دانلود امن پیوست تیکت، API نظر/واکنش تیکت، API اعلان‌ها و aggregateهای جزئی گزارش Todo/تیکت ثبت می‌کند. ماتریس قرارداد کامل در [`api-authorization-contract-matrix.md`](api-authorization-contract-matrix.md)، قرارداد Todo در [`todo-api-contract.md`](todo-api-contract.md) و قرارداد تقویم در [`calendar-permission-api.md`](calendar-permission-api.md) آمده است. `h-dashboard` فقط مرجع خواندنی بوده و تغییر نکرده است.
 
 ## تفاوت‌های مهم با legacy
 
@@ -28,17 +28,19 @@
 - **محتوا و side effectهای comment:** API فقط `body` خام/متنی را می‌خواند و می‌دهد؛ `body_html` در schema/API target نیست، Markdown/HTML تولید نمی‌شود و کلاینت مسئول escape هنگام نمایش است. mention، reply و reaction notification به‌دلیل نبود integration مقصد و قرارداد payload منتقل نشده‌اند. داده‌های legacy comment/reaction نیز backfill نشده‌اند؛ migration صرفاً schema تازه می‌سازد.
 
 - **API اعلان‌ها:** چهار route فهرست، تعداد unread، علامت‌گذاری تکی و read-all با schema UUID-based و envelope صفحه‌بندی resource اضافه شده‌اند. توانایی‌های `notifications:read` و `notifications:write` از token جدا هستند؛ legacy صریحاً هر دو را برای کاربر عادی هم صادر می‌کند، و target فقط همان دو توانایی را به همهٔ کاربران احرازشده اجازهٔ درخواست می‌دهد. هر query و mutation به `user_id` توکن جاری محدود است و اعلانِ foreign/missing در mark-read هر دو 404 می‌شوند. چهار route target یک بودجهٔ مشترک ۶۰ درخواست در دقیقه برای هر کاربر دارند؛ legacy همان bucket را در همهٔ routeهای احرازشدهٔ API شریک می‌کند، پس target هنوز حد کلی API را بازتولید نمی‌کند. داده‌های legacy backfill نشده‌اند؛ تولید اعلان از جریان‌های ticket/comment، dedupe producer، invalidation cache و retention job هنوز منتقل نشده‌اند.
+- **گزارش‌های Todo و Ticket:** `GET /api/reports/todos` و `GET /api/reports/tickets` aggregateهای target را با پنجرهٔ `days`، روزهای Jalali و zero-fill برمی‌گردانند. صدور و استفاده از `reports:read` فقط برای superadmin مجاز است؛ roleهای `manage_personnel`، grantهای حساب، descendant scope و current-unit override legacy قابل نگاشت امن نیستند. Todoهای بدون واحد فقط برای سازنده شمرده می‌شوند. `GET /api/reports/units` عمداً route ندارد، چون schema target مرز/نوع واحد و lookupهای لازم برای `with_boundary`, `without_boundary` و `by_type` را ندارد. cacheهای legacy TTL10 و انتقال/backfill داده نیز در target پیاده نشده‌اند.
 
 
 ## کارهای باقی‌مانده
 
-- بررسی grantهای قدیمی به‌ازای هر حساب و اعمال mapping صریح با API سوپرادمین؛ این endpoint به دیتابیس legacy متصل نمی‌شود و grantها را خودکار وارد نمی‌کند. برای تیکت نیز mapping چهار permission و token abilityهای کاربر عادی لازم است.
+- بررسی grantهای قدیمی به‌ازای هر حساب و اعمال mapping صریح با API سوپرادمین؛ این endpoint به دیتابیس legacy متصل نمی‌شود و grantها را خودکار وارد نمی‌کند. برای تیکت نیز mapping چهار permission و token abilityهای کاربر عادی لازم است؛ برای گزارش‌ها هم mapping امن `manage_personnel` و scope descendant/current-unit باید پیش از گسترش از superadmin تعریف شود.
 - تصمیم‌گیری دربارهٔ مدل واحد اصلی/واحد شخص و اینکه آیا fallbackهای legacy باید در مهاجرت بعدی بازگردند.
 - تعیین راهبرد timezone و تبدیل برای داده‌های legacy پیش از هر import یا backfill.
 - افزودن scope/permissionهای صریح برای اشخاص و hardware پیش از گسترش دسترسی به کاربران عادی؛ تکمیل lookupهای HR یا تثبیت قرارداد پاسخ حداقلی اشخاص.
 - تصمیم‌گیری صریح دربارهٔ retention تاریخچهٔ audit؛ legacy بررسی‌شده policy مشخصی ارائه نمی‌کند و target فعلاً پاک‌سازی خودکار ندارد.
 - انتقال و تطبیق داده‌های Todo موجود؛ بررسی اینکه کدام روابط legacy مانند تیکت‌ها و invalidation گزارش باید در فازهای بعدی منتقل شوند.
 - تصمیم‌گیری دربارهٔ مجوزها و scope سازمانی Todo: grantهای `calendar` قدیمی، دسترسی descendantها، و تفاوت scope نقش‌ها با عضویت مستقیم `user_units`.
+- تکمیل schema و lookupهای boundary/type واحد، سپس طراحی امن `/api/reports/units`؛ تعریف migration/backfill داده‌های گزارش، scope سازمانی و cache/invalidation پیش از ادعای parity گزارش‌ها.
 - اضافه‌کردن مسیر مدیریتی صریح برای `units.can_receive_tickets` و مدل lifecycle/soft-delete کاربران پیش از اعطای assign به کاربران عادی؛ پیاده‌سازی `accessibleIds()` descendant/session override؛ تعریف upload/import و پیوند activity و cleanup فایل‌های attachment، task/Todo relationship و تولید/ارسال اعلان‌ها در فازهای جدا با قرارداد و تست.
 - اتصال frontend جداگانه انجام می‌شود و در دامنهٔ این پایلوت backend/API نیست.
 

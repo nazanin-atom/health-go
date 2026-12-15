@@ -15,6 +15,7 @@ import (
 	"app/handlers/notifications"
 	"app/handlers/persons"
 	"app/handlers/profile"
+	"app/handlers/reports"
 	"app/handlers/ticketattachments"
 	"app/handlers/ticketcomments"
 	"app/handlers/tickets"
@@ -62,6 +63,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	api.Put("/todos/{todo}", todos.Update).Name("api.todos.update")
 	api.Delete("/todos/{todo}", todos.Destroy).Name("api.todos.destroy")
 	api.Post("/todos/{todo}/toggle-complete", todos.ToggleComplete).Name("api.todos.toggle-complete")
+	api.Get("/reports/todos", reports.Todos).Name("api.reports.todos")
+	api.Get("/reports/tickets", reports.Tickets).Name("api.reports.tickets")
 	api.Get("/notifications", notifications.Index).Name("api.notifications.index").Middleware(notificationThrottle)
 	api.Get("/notifications/unread-count", notifications.UnreadCount).Name("api.notifications.unread-count").Middleware(notificationThrottle)
 	api.Post("/notifications/{id}/read", notifications.MarkAsRead).Name("api.notifications.read").Middleware(notificationThrottle)

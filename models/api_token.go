@@ -12,6 +12,7 @@ const (
 	APITokenAbilityTodosWrite         = "todos:write"
 	APITokenAbilityNotificationsRead  = "notifications:read"
 	APITokenAbilityNotificationsWrite = "notifications:write"
+	APITokenAbilityReportsRead        = "reports:read"
 )
 
 type APIToken struct {
