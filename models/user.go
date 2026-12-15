@@ -43,7 +43,7 @@ func (u *User) HasCalendarPermission() bool {
 
 func (u *User) CanIssueAPITokenAbility(ability string) bool {
 	switch ability {
-	case APITokenAbilityCalendar, APITokenAbilityTodosWrite:
+	case APITokenAbilityCalendar, APITokenAbilityTodosRead, APITokenAbilityTodosWrite:
 		return u.HasCalendarPermission()
 	default:
 		return false

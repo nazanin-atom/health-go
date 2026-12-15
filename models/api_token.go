@@ -8,6 +8,7 @@ import (
 
 const (
 	APITokenAbilityCalendar   = "calendar"
+	APITokenAbilityTodosRead  = "todos:read"
 	APITokenAbilityTodosWrite = "todos:write"
 )
 

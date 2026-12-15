@@ -26,6 +26,7 @@ const tokenLifetime = 30 * 24 * time.Hour
 
 var supportedAbilities = []string{
 	models.APITokenAbilityCalendar,
+	models.APITokenAbilityTodosRead,
 	models.APITokenAbilityTodosWrite,
 }
 

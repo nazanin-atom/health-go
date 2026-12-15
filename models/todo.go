@@ -21,7 +21,17 @@ type Todo struct {
 	Unit *Unit `json:"unit,omitzero" model:"belongs_to"`
 }
 
-func CreateTodo() auth.Ability[User] {
+func ReadTodos() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(
+			user.HasCalendarPermission() &&
+				user.HasAPITokenAbility(APITokenAbilityCalendar) &&
+				(user.HasAPITokenAbility(APITokenAbilityTodosRead) || user.HasAPITokenAbility(APITokenAbilityTodosWrite)),
+		)
+	}
+}
+
+func WriteTodos() auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		return auth.Allow(
 			user.HasCalendarPermission() &&
@@ -29,4 +39,8 @@ func CreateTodo() auth.Ability[User] {
 				user.HasAPITokenAbility(APITokenAbilityTodosWrite),
 		)
 	}
+}
+
+func CreateTodo() auth.Ability[User] {
+	return WriteTodos()
 }

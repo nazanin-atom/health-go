@@ -1,12 +1,68 @@
-# `POST /api/todos` — pilot contract
+# Todo API contract
 
-This contract defines one backend-only write flow for the health-go migration pilot; `h-dashboard` remains read-only.
+This document describes the Todo backend slice in the health-go migration pilot. The legacy repository `h-dashboard` remains read-only; the frontend is outside this API-only pilot.
 
-## Request
+## Shared authentication, authorization, and scope
 
-- **Method and path:** `POST /api/todos`
-- **Authentication:** a valid Bearer token. Token issuance accepts an optional `abilities` array containing only `calendar` and/or `todos:write`; omitted abilities default to an empty list. Either privileged ability can be issued only to an account with effective calendar permission. The pilot stores explicit grants in `users.can_access_calendar` (default `false`) and treats `is_super_admin` as the legacy all-permissions `admin` role.
-- **JSON body:**
+All routes require a valid Bearer token. The account must have effective calendar permission (`users.can_access_calendar`, with `is_super_admin` acting as the pilot's admin mapping). That account permission is rechecked on every request, so an old token stops working for Todo operations if the grant is removed.
+
+Read operations (`GET /api/todos` and `GET /api/todos/{todo}`) require the token ability `calendar` and either `todos:read` or `todos:write`. Write operations (`POST`, `PUT`, `DELETE`, and `toggle-complete`) require both `calendar` and `todos:write`. `todos:read` is an explicit supported ability when issuing tokens. Missing/invalid Bearer tokens return `401`; missing abilities or account permission return `403`.
+
+For ordinary users, a Todo with a `unit_id` is accessible only when that unit is directly linked in `user_units`. A Todo whose `unit_id` is `null` is accessible only to its `user_id` creator. A superadmin may access Todo rows belonging to any unit; unitless rows still remain creator-only. A missing row returns `404`, while an existing row outside the caller's scope returns `403`. For `POST /api/todos`, an inaccessible and nonexistent unit both return `404` to avoid disclosing whether that unit exists.
+
+The legacy `UnitScopedRequest::accessibleIds()` can represent organizational scope beyond direct membership. The current Go model only has a safe direct `user_units` membership mapping, so descendants and other role-based scope are not inferred.
+
+## `GET /api/todos`
+
+Lists accessible Todo rows, ordered by `created_at DESC, id DESC`, with the loaded unit relation.
+
+| Query parameter | Behavior |
+|---|---|
+| `date` | Optional exact date in `YYYY-MM-DD`; filters by `start_at` date. |
+| `month` | Optional integer from 1 to 12. It is validated even when `year` is absent. |
+| `year` | Optional integer from 1 to 9999. It is validated even when `month` is absent. |
+| `is_completed` | Optional boolean: `1`, `true`, `on`, `yes`, `0`, `false`, `off`, or `no` (case-insensitive). |
+| `per_page` | Defaults to 15; must be 1–100. |
+| `page` | Framework pagination page parameter. |
+
+Month/year filtering is applied only when both `month` and `year` are present. A lone but valid `month` or `year` does not filter the result. Invalid query values return `422`.
+
+The response is a paginated object with `data` and `meta` fields:
+
+```json
+{
+  "data": [
+    {
+      "id": 123,
+      "title": "Prepare the monthly report",
+      "start_at": "2026-12-12T05:30:00Z",
+      "end_at": "2026-12-12T06:30:00Z",
+      "is_completed": false,
+      "unit_id": 42,
+      "user_id": 7,
+      "created_at": "2026-12-12T05:00:00Z",
+      "updated_at": "2026-12-12T05:00:00Z",
+      "unit": {
+        "id": 42,
+        "name": "Operations",
+        "parent_id": null,
+        "is_active": true,
+        "created_at": "2026-12-11T00:00:00Z",
+        "updated_at": "2026-12-12T00:00:00Z"
+      }
+    }
+  ],
+  "meta": {"current_page": 1, "last_page": 1, "per_page": 15, "total": 1}
+}
+```
+
+## `GET /api/todos/{todo}`
+
+Returns `{ "success": true, "data": <todo> }` with its unit relation when the row is in scope. Missing Todo IDs return `404`; existing but out-of-scope rows return `403`.
+
+## `POST /api/todos`
+
+Creates a Todo in an explicit unit.
 
 ```json
 {
@@ -18,46 +74,39 @@ This contract defines one backend-only write flow for the health-go migration pi
 }
 ```
 
-`title` is required and must contain 3–255 characters. `start_at` is required and must be RFC3339 with an explicit UTC offset (`Z` or `±HH:MM`); the pilot rejects legacy timezone-naive date-time strings. `end_at` is optional or `null`; if present it must use the same format and represent a moment on or after `start_at`. `is_completed` is optional and defaults to `false`. `unit_id` is required and must be a positive integer; callers cannot omit it or select a default/primary unit.
+`title` is required and must contain 3–255 characters. `start_at` is required and must be RFC3339 with an explicit UTC offset (`Z` or `±HH:MM`); timezone-naive values are rejected. `end_at` is optional or `null`; when present it must use the same format and represent a moment on or after `start_at`. `is_completed` is optional and defaults to `false`. `unit_id` is required and must be a positive integer; the caller must have direct membership in that unit, unless the caller is a superadmin. The author is always the authenticated user; a client-supplied `user_id` is ignored.
 
-## Authorization and disclosure
+A successful request returns `201 Created` with `{ "success": true, "data": <todo> }`. The API does not fall back to `primaryUnit()` or `person.u_id` when `unit_id` is absent.
 
-The token must carry both `calendar` and `todos:write`, and the account must still have effective calendar permission; a missing token ability or account permission returns `403` before input validation. Effective permission is rechecked on each request, so removing the grant (and any superadmin status supplying it) disables already-issued tokens. After that gate, the authenticated user may create a todo only in a unit directly linked by `user_units`; a superadmin may use any existing unit. Unit lookup is scoped before insertion. A nonexistent unit and an existing but inaccessible unit both return `404`, so the API does not reveal which case occurred. Missing or invalid Bearer tokens return `401`.
+## `PUT /api/todos/{todo}`
 
-The author is always taken from the authenticated user; any client-supplied `user_id` is ignored. The endpoint performs one insert only, so there is no multi-step transaction or rollback contract beyond the database's atomic insert.
+Partially updates an accessible Todo. All fields are optional; omitted fields stay unchanged.
 
-## Response and errors
+| Field | Validation and behavior |
+|---|---|
+| `title` | If present, required string of 3–255 characters. |
+| `start_at` | If present, required RFC3339 timestamp with an explicit offset. |
+| `end_at` | Optional RFC3339 timestamp with an explicit offset, or `null` to clear it. |
+| `is_completed` | Optional boolean. |
 
-A successful request returns `201 Created` with the legacy-style envelope and only these resource fields:
+If either date field is included, the effective stored-plus-submitted `end_at` must not precede the effective `start_at`; otherwise the response is `422`. A title-only update does not reject a legacy row merely because that row already has an inverted date range. A successful update returns `{ "success": true, "data": <todo> }`.
+
+## `DELETE /api/todos/{todo}`
+
+Permanently deletes an accessible Todo. Success returns HTTP 200:
 
 ```json
-{
-  "success": true,
-  "data": {
-    "id": 123,
-    "title": "Prepare the monthly report",
-    "start_at": "2026-12-12T05:30:00Z",
-    "end_at": "2026-12-12T06:30:00Z",
-    "is_completed": false,
-    "unit_id": 42,
-    "unit": {"id": 42, "name": "Operations"},
-    "user_id": 7,
-    "created_at": "2026-12-12T05:00:00Z",
-    "updated_at": "2026-12-12T05:00:00Z"
-  }
-}
+{"success": true, "message": "Todo deleted successfully"}
 ```
 
-The response omits credentials and unrelated user data. Validation failures, including unsupported token abilities at issuance, return `422`; requests attempting to issue privileged abilities without account permission, or missing either Todo ability at use, return `403`; inaccessible and nonexistent units return the same `404`; database write failures use the framework's server-error response and leave no todo row.
+## `POST /api/todos/{todo}/toggle-complete`
 
-## Storage decision
+Requires no request body. The endpoint opens a transaction, locks the Todo row with `FOR UPDATE`, and toggles `is_completed` from the locked value to prevent concurrent lost updates. Success returns `{ "success": true, "data": <updated todo> }`. If the row disappears after the initial scoped lookup and before the locked read, the response is `422`.
 
-Create a `todos` table with `unit_id` nullable and `ON DELETE SET NULL`, matching the legacy schema so legacy rows and unit deletion semantics remain representable; the API still requires a positive `unit_id` on every create. `user_id` is nullable and `ON DELETE SET NULL`, as in the legacy migration, while API-created rows always set the authenticated author. Store a 255-character title, `start_at` and nullable `end_at` as UTC `Timestamp` values, `is_completed` defaulting to false, and standard timestamps.
+## Storage and remaining migration gaps
 
-## Migration gaps recorded from the legacy review
+The `todos` table keeps nullable `unit_id` and `user_id` with `ON DELETE SET NULL` semantics to represent legacy rows. API creation still requires an explicit accessible unit and sets the authenticated author. The API stores timestamps as UTC instants; legacy wall-clock data needs a timezone rule before import.
 
-- The legacy route checks the user's effective `calendar` permission and the token's `todos:write` ability. The pilot stores explicit permission grants in `users.can_access_calendar`, defaulting to false; `is_super_admin` is treated as the legacy `admin` role, which receives every permission. Direct/role-based legacy grants are not migrated, and the account-management panel has no permission-grant control yet, so ordinary accounts remain denied until a grant is explicitly provisioned.
-- Legacy requests may fall back from omitted `unit_id` to `primaryUnit()` and then `person.u_id`; the pilot requires an explicit `unit_id`, because the Go model has no equivalent primary/person fallback.
-- Legacy tests use timezone-naive timestamps and the PHP endpoint accepts general date input. The pilot requires RFC3339 offsets. Legacy `dateTime` columns represent timezone-naive wall-clock values, while the pilot stores UTC instants; a future data migration needs an explicit timezone-normalization rule.
-- Legacy returns `403` for an inaccessible unit; the pilot returns `404` for both inaccessible and nonexistent units to prevent unit disclosure.
-- The legacy storage schema permits null `unit_id` and `user_id`, and sets either to null when the related row is deleted. The pilot preserves these storage semantics, but its API create flow requires a real, directly accessible unit and sets the author.
+The Go Todo scope uses direct `user_units` membership and does not reproduce the legacy organizational `accessibleIds()` scope. Existing legacy grants and token abilities are not imported automatically. Legacy date parsing is broader than the target's strict `YYYY-MM-DD` list filter and RFC3339 write values. The target toggle preserves row locking, but target create/update/delete/toggle mutations do not yet reproduce the legacy model-event invalidation of report, dashboard, and calendar caches. Todo-related external effects and references (including legacy ticket/task relationships) need a separate schema and migration decision before broader rollout.
+
+Legacy references: `h-dashboard/routes/api.php:237-248`, `app/Http/Controllers/Api/TodoController.php`, `app/Http/Resources/TodoResource.php`, `app/Models/Todo.php`, and `app/Http/Requests/UnitScopedRequest.php`. Target implementation: `health-go/routes/api.go:54-59`, `handlers/todos/todos.go`, `models/todo.go`, and `tests/feature/todo_read_write_test.go`.
