@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "unit_inventory_complete": true,
+  "units": [
+    {"id": "legacy-root", "scope_key": "unit-root", "parent_id": null, "is_active": true},
+    {"id": "legacy-child", "scope_key": "unit-child", "parent_id": "legacy-root", "is_active": true},
+    {"id": "legacy-closed", "scope_key": "unit-closed", "parent_id": "legacy-root", "is_active": false}
+  ],
+  "accounts": [
+    {
+      "national_id": "1234567891",
+      "is_active": true,
+      "permissions": ["map", "manage_hardware", "view_assigned_tickets", "view_hr_dashboard", "kargozini"],
+      "permissions_complete": true,
+      "legacy_roles": [],
+      "grants": {},
+      "token_inventory_complete": true,
+      "tokens": [
+        {"scenario_id": "synthetic-primary-token", "abilities": ["gis:read", "hr:read", "traffic:read"]}
+      ],
+      "unit_memberships_complete": true,
+      "direct_unit_ids": ["legacy-root"]
+    },
+    {
+      "national_id": "2345678917",
+      "is_active": true,
+      "permissions": [],
+      "permissions_complete": true,
+      "legacy_roles": [],
+      "grants": {},
+      "token_inventory_complete": true,
+      "tokens": [],
+      "unit_memberships_complete": true,
+      "direct_unit_ids": []
+    }
+  ]
+}

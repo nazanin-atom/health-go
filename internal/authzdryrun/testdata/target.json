@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "unit_inventory_complete": true,
+  "units": [
+    {"id": "go-root", "scope_key": "unit-root", "parent_id": null, "is_active": true},
+    {"id": "go-child", "scope_key": "unit-child", "parent_id": "go-root", "is_active": true},
+    {"id": "go-closed", "scope_key": "unit-closed", "parent_id": "go-root", "is_active": false}
+  ],
+  "accounts": [
+    {
+      "national_id": "۱۲۳-۴۵۶-۷۸۹۱",
+      "is_active": true,
+      "permissions": [],
+      "permissions_complete": true,
+      "legacy_roles": [],
+      "grants": {
+        "gis_access": "granted",
+        "manage_hardware": "granted",
+        "view_assigned_tickets": "denied",
+        "view_all_tickets": "denied",
+        "view_hr_dashboard": "granted",
+        "pii_access": "denied",
+        "can_access_zabbix": "denied"
+      },
+      "token_inventory_complete": true,
+      "tokens": [
+        {"scenario_id": "synthetic-primary-token", "abilities": ["gis:read", "hr:read", "traffic:read"]}
+      ],
+      "unit_memberships_complete": true,
+      "direct_unit_ids": ["go-child"]
+    }
+  ]
+}
