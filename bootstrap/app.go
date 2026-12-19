@@ -15,6 +15,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	appmiddleware "app/middleware"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -30,6 +31,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.API.Append(appmiddleware.NoStore{})
 			m.Web.Append(auth.Session[models.User]{Username: "national_id"})
 
 			m.Web.Append(inertia.Middleware{
