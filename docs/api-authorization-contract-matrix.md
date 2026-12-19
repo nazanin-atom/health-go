@@ -8,22 +8,23 @@
 |---|---:|
 | تعریف مسیرهای دامنه‌ای در legacy | **73** |
 | عملیات روش+URI در دامنه‌ها (دو گروه PUT/PATCH جداگانه شمرده شده‌اند) | **75** |
-| مسیرهای ورود/پروفایل/خروج legacy | **3** |
-| کل عملیات روش+URI در API قدیمی | **78** |
-| عملیات قدیمی دارای route/رفتار متناظر در target (پوشش کامل یا جزئی) | **68** |
+| مسیرهای ورود/پروفایل/refresh/خروج legacy | **4** |
+| کل عملیات روش+URI در API قدیمی | **79** |
+| عملیات قدیمی دارای route/رفتار متناظر در target (پوشش کامل یا جزئی) | **69** |
 | عملیات قدیمی که هنوز handler متناظر ندارند | **10** |
 | دامنه‌های موفق | 12 |
 | دامنه‌های ناموفق | 0 |
 | تطبیق مستقیم دامنه‌ای با route فعلی health-go | **65** |
 
-**شصت‌وپنج تطبیق مستقیم دامنه‌ای:** پنج عملیات واحد، پنج عملیات اشخاص، شش عملیات Todo، نه عملیات سخت‌افزار CRUD/bulk، پنج عملیات ممیزی سخت‌افزار، هشت عملیات چرخهٔ اصلی تیکت، دانلود پیوست تیکت، نه عملیات نظر/واکنش، چهار عملیات اعلان، دو aggregate گزارش Todo و Ticket، نه عملیات HR و دو عملیات Zabbix. سه مسیر دیگر از مجموعهٔ ۶۸ مورد، login، پروفایل و logout هستند که در جدول جداگانهٔ زیر با مسیرهای health-go تطبیق داده شده‌اند. تطبیق مسیرها به‌معنای parity کامل قرارداد نیست.
+**شصت‌وپنج تطبیق مستقیم دامنه‌ای:** پنج عملیات واحد، پنج عملیات اشخاص، شش عملیات Todo، نه عملیات سخت‌افزار CRUD/bulk، پنج عملیات ممیزی سخت‌افزار، هشت عملیات چرخهٔ اصلی تیکت، دانلود پیوست تیکت، نه عملیات نظر/واکنش، چهار عملیات اعلان، دو aggregate گزارش Todo و Ticket، نه عملیات HR و دو عملیات Zabbix. چهار مسیر دیگر از مجموعهٔ ۶۹ مورد، login، پروفایل، refresh و logout هستند که در جدول جداگانهٔ زیر با مسیرهای health-go تطبیق داده شده‌اند. تطبیق مسیرها به‌معنای parity کامل قرارداد نیست.
 
-### مسیرهای ورود، پروفایل و خروج
+### مسیرهای ورود، پروفایل، refresh و خروج
 
 | Legacy method + URI | قرارداد legacy | معادل کارکردی health-go | تفاوت قرارداد و منبع |
 |---|---|---|---|
-| POST `/api/login` | `n_code` و `password`؛ موفقیت `{token}`؛ اعتبارنامه نادرست 401 | POST `/api/tokens` | target از `national_id`، abilities اختیاری، Bearer و expiry استفاده می‌کند و پاسخ 201 با `access_token`, `token_type`, `abilities`, `expires_at` می‌دهد؛ legacy سقف token زنده دارد. legacy: `h-dashboard/routes/api.php:28-79`; target: `health-go/routes/api.go:21-23`, `handlers/apitokens/apitokens.go:25-45,47-108` |
+| POST `/api/login` | `n_code` و `password`؛ موفقیت `{token}` و expiry metadata؛ اعتبارنامه نادرست 401 | POST `/api/tokens` | target از `national_id`، abilities اختیاری، Bearer و expiry استفاده می‌کند و پاسخ 201 با `access_token`, `token_type`, `abilities`, `expires_at`, `expires_in` می‌دهد؛ legacy سقف token زنده دارد. legacy: `h-dashboard/routes/api.php:28-79`; target: `health-go/routes/api.go:21-23`, `handlers/apitokens/apitokens.go` |
 | GET `/api/user` | auth Sanctum؛ بدون ability جداگانه؛ پاسخ مستقیم مدل user | GET `/api/me` | target فقط projection `{data:{id,name,email,is_super_admin}}` را می‌دهد؛ نام/شکل پاسخ با serialization کامل legacy یکسان نیست. legacy: `h-dashboard/routes/api.php:81-85`; target: `health-go/routes/api.go:25-26`, `handlers/profile/profile.go:9-27` |
+| POST `/api/token/refresh` | Bearer token فعلی؛ فقط در ۶۰ دقیقهٔ پایانی lifetime؛ زنجیرهٔ token با row lock و transaction می‌چرخد و abilities از دسترسی فعلی حساب ساخته می‌شوند. replay یک rotated token معتبر، فقط همان family را با پاسخ عمومی 401 می‌بندد؛ replay پس از expiry family را نمی‌بندد. | POST `/api/token/refresh` | target همان policy زمانی را روی lifetime موجود ۳۰روزه اعمال می‌کند؛ replacement به‌مدت ۳۰ روز از زمان refresh معتبر است، family را به ارث می‌برد و فقط abilities قبلیِ هنوز grantپذیر را نگه می‌دارد؛ body هیچ grantی اضافه نمی‌کند. tokenهای قدیمی در migration به familyهای جداگانه backfill می‌شوند. legacy: `h-dashboard/routes/api.php`, `app/Support/ApiTokenFamilies.php`, `tests/Feature/ApiTokenRefreshTest.php`, `ApiTokenReuseTest.php`; target: `health-go/routes/api.go`, `handlers/apitokens/apitokens.go`, `models/api_token.go`, `database/migrations/2026_12_19_000000_add_api_token_families.go`, `tests/feature/api_token_refresh_test.go` |
 | POST `/api/logout` | token فعلی Sanctum را حذف می‌کند و 204 برمی‌گرداند؛ token دوم 401 می‌شود | DELETE `/api/tokens/current` | target حذف token جاری را با Bearer hash/user scope انجام می‌دهد و 204 می‌دهد؛ method و URI متفاوت‌اند. legacy: `h-dashboard/routes/api.php:87-105`; target: `health-go/routes/api.go:32`, `handlers/apitokens/apitokens.go:135-146` |
 
 ## قواعد خواندن و وضعیت پوشش
@@ -115,13 +116,13 @@
 
 ### شمارش نهایی بر اساس متد HTTP و مسیر
 
-جدول اصلی 73 تعریف مسیر دامنه‌ای را نشان می‌دهد. دو تعریف `Route::match(['put','patch'], ...)` (به‌روزرسانی سخت‌افزار و نظر) هرکدام در دو عملیات method+URI باز می‌شوند؛ بنابراین جدول 75 عملیات دامنه‌ای را پوشش می‌دهد. با افزودن سه مسیر ورود/پروفایل/خروج در جدول جداگانه، کل legacy برابر **78 عملیات method+URI** است. اکنون **68 عملیات** route/رفتار متناظر در target دارند (سه auth/session و 65 دامنه‌ای) و **10 عملیات** handler متناظر ندارند؛ پوشش‌ها جزئی‌اند و به معنی parity کامل نیست. routeهای تکراری میان دامنه‌ها در جدول اصلی یک‌بار آمده‌اند.
+جدول اصلی 73 تعریف مسیر دامنه‌ای را نشان می‌دهد. دو تعریف `Route::match(['put','patch'], ...)` (به‌روزرسانی سخت‌افزار و نظر) هرکدام در دو عملیات method+URI باز می‌شوند؛ بنابراین جدول 75 عملیات دامنه‌ای را پوشش می‌دهد. با افزودن چهار مسیر ورود/پروفایل/refresh/خروج در جدول جداگانه، کل legacy برابر **79 عملیات method+URI** است. اکنون **69 عملیات** route/رفتار متناظر در target دارند (چهار auth/token و 65 دامنه‌ای) و **10 عملیات** handler متناظر ندارند؛ پوشش‌ها جزئی‌اند و به معنی parity کامل نیست. routeهای تکراری میان دامنه‌ها در جدول اصلی یک‌بار آمده‌اند.
 
 ## اختلاف‌ها، ابهام‌ها و کمبود پوشش
 
-1. شمارش مستقیم `routes/api.php`، 76 تعریف Route را نشان می‌دهد: 73 مسیر دامنه‌ای و 3 مسیر login/user/logout. دو تعریف PUT|PATCH به دو متد بسط می‌یابند؛ در نتیجه 78 عملیات method+URI داریم، که با baseline قبلی منطبق است.
+1. شمارش مستقیم `routes/api.php`، 77 تعریف Route را نشان می‌دهد: 73 مسیر دامنه‌ای و 4 مسیر login/user/refresh/logout. دو تعریف PUT|PATCH به دو متد بسط می‌یابند؛ در نتیجه 79 عملیات method+URI داریم.
 2. در legacy نام route برای بیشتر مسیرها تعریف نشده است؛ فقط مواردی مانند `api.units.index/show` در health-go و نام‌های صریح GIS گزارش شده‌اند. نام حدسی در این سند ساخته نشده است.
-3. شصت‌وپنج تطبیق مستقیم دامنه‌ای به‌معنی parity نیست: سه auth/session با method/URI متفاوت‌اند؛ مسیرهای واحد، اشخاص، Todo، HR، Zabbix، سخت‌افزار، ممیزی سخت‌افزار و تیکت در schema، مجوز، scope، side effect یا payload با legacy تفاوت دارند.
+3. شصت‌وپنج تطبیق مستقیم دامنه‌ای به‌معنی parity نیست: چهار auth/session/token با method/URI یا payload متفاوت‌اند؛ مسیرهای واحد، اشخاص، Todo، HR، Zabbix، سخت‌افزار، ممیزی سخت‌افزار و تیکت در schema، مجوز، scope، side effect یا payload با legacy تفاوت دارند.
 4. status خطاهای DB، model binding یا export library در موارد زیادی داخل handler صریح نیست؛ آن‌ها به‌صورت «واگذار‌شده/نامشخص» نگه داشته شده‌اند.
 5. پنج route اشخاص با مدل حداقلی و مجوز superadmin، شش عملیات Todo، نه route HR (از جمله دو trend و personnel detail)، lifecycle تیکت، دانلود پیوست، comment/reaction، چهار endpoint اعلان و دو endpoint read-only Zabbix اکنون handler دارند. `staffing-ratio`، reports/units و GIS هنوز route/handler متناظر ندارند. برای Zabbix، grant گروهی legacy و مدیریت registry هنوز مهاجرت نشده‌اند. مسیرهای نزدیک مانند `/api/me` و calendar-permission جایگزین قراردادهای legacy نیستند.
 6. scope legacy در چند دامنه بر descendants و role/permission سازمانی استوار است، در حالی که health-go در units عمدتاً direct `user_units` و superadmin را دارد؛ Persons و HR فعلاً فقط superadmin را مجاز می‌کنند. HR نیز `view_hr_dashboard`, PII grants و accessibleIds را مهاجرت نداده است. empty-scope، 403/404 و عدم افشای رکورد باید تصمیم‌گیری و regression-test شوند.
@@ -133,7 +134,7 @@
 - [ ] پیش از هر دامنه، route inventory را با تفکیک Route declaration از method+URI نگه دارید؛ دو route PUT|PATCH هرکدام دو عملیات‌اند.
 - [ ] برای هر route، نام رسمی legacy را فقط پس از مشاهده `->name()` ثبت کنید؛ نام‌های فاقد شواهد را ایجاد نکنید.
 - [ ] مدل authorization را طراحی کنید: token abilities، نقش/مجوز سازمانی، current unit، descendants، superadmin و scope خالی.
-- [ ] برای ۶۵ route دامنه‌ای متناظر و سه مسیر auth/profile/logout، parity را جداگانه ارزیابی کنید: 401/403/404، payload allowlist، pagination، timezone، scope مستقیم/descendant و ترتیب خطاها.
+- [ ] برای ۶۵ route دامنه‌ای متناظر و چهار مسیر auth/profile/refresh/logout، parity را جداگانه ارزیابی کنید: 401/403/404، payload allowlist، pagination، timezone، scope مستقیم/descendant و ترتیب خطاها.
 - [ ] schema و migrationهای missing را دامنه‌به‌دامنه آماده کنید؛ FK، nullable، unique، soft delete، generated folded columns و PostGIS را صریحاً تعیین کنید.
 - [ ] قرارداد response را versioned و allowlisted کنید؛ envelope، links/meta، ISO/Jalali، GeoJSON و PII gating نباید ضمنی بمانند.
 - [ ] write side effectها را transactional کنید: hierarchy/GIS/report cache، audit trail، notification، attachment cleanup، sequence و outbox/notification job.

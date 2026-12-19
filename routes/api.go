@@ -35,6 +35,7 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	api := route.Middleware(auth.Via(apitokens.User))
 	notificationThrottle := middleware.ThrottlePerMinute(60).WithBucket("api-user")
+	api.Post("/token/refresh", apitokens.Refresh).Name("api.token.refresh")
 	api.Get("/me", profile.Show).Name("api.me")
 	api.Get("/persons", persons.Index).Name("api.persons.index")
 	api.Get("/persons/{person}", persons.Show).Name("api.persons.show")

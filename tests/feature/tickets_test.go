@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -236,7 +237,11 @@ func issueTicketTestToken(t *testing.T, client *laraveltest.Client, user models.
 	t.Helper()
 	raw := "ticket-test-" + strconv.FormatInt(user.ID, 10) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	hash := sha256.Sum256([]byte(raw))
-	token := models.APIToken{UserID: user.ID, TokenHash: hex.EncodeToString(hash[:]), Abilities: db.NewJSON(abilities), ExpiresAt: date.Now(client.Context()).Add(24 * time.Hour)}
+	familyID, err := uuid.NewRandom()
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := models.APIToken{UserID: user.ID, TokenHash: hex.EncodeToString(hash[:]), FamilyID: familyID.String(), Abilities: db.NewJSON(abilities), ExpiresAt: date.Now(client.Context()).Add(24 * time.Hour)}
 	if err := model.Create(client.Context(), &token); err != nil {
 		t.Fatal(err)
 	}

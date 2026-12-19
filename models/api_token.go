@@ -20,8 +20,11 @@ type APIToken struct {
 	ID        int64             `json:"id"`
 	UserID    int64             `json:"user_id"`
 	TokenHash string            `json:"-"`
+	FamilyID  string            `json:"-"`
 	Abilities db.JSON[[]string] `json:"abilities" db:",default"`
 	ExpiresAt time.Time         `json:"expires_at"`
+	RotatedAt *time.Time        `json:"-"`
+	RevokedAt *time.Time        `json:"-"`
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }

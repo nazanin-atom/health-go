@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000004_add_hr_fields_to_persons_table", Run: addHRFieldsToPersonsTable},
 	{Name: "2026_12_16_000005_add_zabbix_permission_to_users_table", Run: addZabbixPermissionToUsersTable},
 	{Name: "2026_12_16_000006_create_zabbix_devices_table", Run: createZabbixDevicesTable},
+	{Name: "2026_12_19_000000_add_api_token_families", Run: addAPITokenFamilies},
 }
