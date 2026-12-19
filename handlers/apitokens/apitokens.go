@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -66,6 +67,10 @@ func (f *Credentials) Rules() validation.Rules {
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Credentials]()
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	if _, err := rate.Attempt(r, "api-token-issuance:account:"+form.NationalID, rate.PerMinute(5)); err != nil {
 		return web.Fail(err)
 	}
 
