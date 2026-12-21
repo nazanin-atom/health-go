@@ -288,7 +288,6 @@ func Destroy(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Abort(http.StatusUnauthorized)
 	}
-	var deleted int64
 	err := db.Transaction(r, func(ctx context.Context) error {
 		candidate, err := model.Query[models.APIToken]().
 			WhereEq("user_id", user.ID).
@@ -307,31 +306,16 @@ func Destroy(r *web.Request) *web.Response {
 		if _, err := lockTokenFamily(ctx, candidate.FamilyID); err != nil {
 			return err
 		}
-		token, err := model.Query[models.APIToken]().
-			WhereEq("user_id", user.ID).
-			WhereEq("token_hash", tokenHash(r.BearerToken())).
-			LockForUpdate().
-			First(ctx)
-		if err != nil {
-			var notFound *db.NotFoundError
-			if errors.As(err, &notFound) {
-				return errInvalidToken
-			}
-			return err
-		}
-		if token.FamilyID != candidate.FamilyID || token.RotatedAt != nil || token.RevokedAt != nil || !date.Now(ctx).Before(token.ExpiresAt) {
-			return errInvalidToken
-		}
-		deleted, err = db.Table("api_tokens").
-			WhereEq("id", token.ID).
-			WhereNull("rotated_at").
+		// Refresh uses the same family lock before inserting a successor. Do not
+		// re-reject the candidate here: it may have been rotated while this
+		// transaction waited for that lock, and logout must revoke the successor.
+		now := date.Now(ctx)
+		_, err = db.Table("api_tokens").
+			WhereEq("family_id", candidate.FamilyID).
 			WhereNull("revoked_at").
-			Delete(ctx)
+			Update(ctx, db.Values{"revoked_at": now, "updated_at": now})
 		if err != nil {
 			return err
-		}
-		if deleted != 1 {
-			return errInvalidToken
 		}
 		return nil
 	})
