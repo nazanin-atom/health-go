@@ -139,22 +139,6 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	unitQuery := model.Query[models.Unit]().WhereEq("id", form.UnitID)
-	if !user.IsSuperAdmin {
-		unitIDs, err := accessibleUnitIDs(r, user)
-		if err != nil {
-			return web.Fail(err)
-		}
-		unitQuery = unitQuery.WhereIn("id", unitIDs)
-	}
-	units, err := unitQuery.Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if len(units) == 0 {
-		return web.Abort(http.StatusNotFound)
-	}
-
 	completed := false
 	if form.IsCompleted != nil {
 		completed = *form.IsCompleted
@@ -167,10 +151,37 @@ func Store(r *web.Request) *web.Response {
 		IsCompleted: completed,
 		UnitID:      &form.UnitID,
 		UserID:      &userID,
-		Unit:        &units[0],
 	}
-	if err := model.Create(r, &todo); err != nil {
+	created := false
+	err = db.Transaction(r, func(ctx context.Context) error {
+		units, err := model.Query[models.Unit]().WhereEq("id", form.UnitID).LockForUpdate().Get(ctx)
+		if err != nil {
+			return err
+		}
+		if len(units) == 0 {
+			return nil
+		}
+		if !user.IsSuperAdmin {
+			unitIDs, err := lockedAccessibleUnitIDs(ctx, user)
+			if err != nil {
+				return err
+			}
+			if !unitIDInScope(form.UnitID, unitIDs) {
+				return nil
+			}
+		}
+		todo.Unit = &units[0]
+		if err := model.Create(ctx, &todo); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	})
+	if err != nil {
 		return web.Fail(err)
+	}
+	if !created {
+		return web.Abort(http.StatusNotFound)
 	}
 
 	return web.Created(map[string]any{"success": true, "data": todo})
@@ -204,28 +215,72 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	startAt, startPresent := form.StartAt.Get()
-	if !startPresent {
-		startAt = todo.StartAt
+	user := models.CurrentUser(r)
+	found := false
+	forbidden := false
+	invalidDateRange := false
+	err = db.Transaction(r, func(ctx context.Context) error {
+		rows, err := model.Query[models.Todo]().WhereEq("id", todo.ID).LockForUpdate().Get(ctx)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+
+		lockedTodo := rows[0]
+		unitIDs, err := lockedAccessibleUnitIDs(ctx, user)
+		if err != nil {
+			return err
+		}
+		if !todoIsAccessible(lockedTodo, user, unitIDs) {
+			forbidden = true
+			return nil
+		}
+
+		startAt, startPresent := form.StartAt.Get()
+		if !startPresent {
+			startAt = lockedTodo.StartAt
+		}
+		endAt, endPresent := form.EndAt.Get()
+		if !endPresent {
+			endAt = lockedTodo.EndAt
+		}
+		if (startPresent || endPresent) && endAt != nil && endAt.Before(startAt) {
+			invalidDateRange = true
+			return nil
+		}
+
+		if err := model.Update(ctx, &lockedTodo, db.Values{
+			"title":        form.Title,
+			"start_at":     form.StartAt,
+			"end_at":       form.EndAt,
+			"is_completed": form.IsCompleted,
+		}); err != nil {
+			return err
+		}
+		found = true
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
 	}
-	endAt, endPresent := form.EndAt.Get()
-	if !endPresent {
-		endAt = todo.EndAt
+	if forbidden {
+		return web.Abort(http.StatusForbidden)
 	}
-	if (startPresent || endPresent) && endAt != nil && endAt.Before(startAt) {
+	if invalidDateRange {
 		return web.Invalid("end_at", "The end date must be after or equal to the start date.")
 	}
+	if !found {
+		return web.Abort(http.StatusNotFound)
+	}
 
-	if err := model.Update(r, &todo, db.Values{
-		"title":        form.Title,
-		"start_at":     form.StartAt,
-		"end_at":       form.EndAt,
-		"is_completed": form.IsCompleted,
-	}); err != nil {
+	updated, err := model.Query[models.Todo]().With("unit").Find(r, todo.ID)
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"success": true, "data": todo})
+	return web.JSON(map[string]any{"success": true, "data": updated})
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -237,8 +292,41 @@ func Destroy(r *web.Request) *web.Response {
 	if response != nil {
 		return response
 	}
-	if err := model.Delete(r, &todo); err != nil {
+	user := models.CurrentUser(r)
+	found := false
+	forbidden := false
+	err := db.Transaction(r, func(ctx context.Context) error {
+		rows, err := model.Query[models.Todo]().WhereEq("id", todo.ID).LockForUpdate().Get(ctx)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+
+		lockedTodo := rows[0]
+		unitIDs, err := lockedAccessibleUnitIDs(ctx, user)
+		if err != nil {
+			return err
+		}
+		if !todoIsAccessible(lockedTodo, user, unitIDs) {
+			forbidden = true
+			return nil
+		}
+		if err := model.Delete(ctx, &lockedTodo); err != nil {
+			return err
+		}
+		found = true
+		return nil
+	})
+	if err != nil {
 		return web.Fail(err)
+	}
+	if forbidden {
+		return web.Abort(http.StatusForbidden)
+	}
+	if !found {
+		return web.Abort(http.StatusNotFound)
 	}
 
 	return web.JSON(map[string]any{"success": true, "message": "Todo deleted successfully"})
@@ -250,7 +338,7 @@ func ToggleComplete(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	todo, unitIDs, response := scopedTodo(r, user)
+	todo, _, response := scopedTodo(r, user)
 	if response != nil {
 		return response
 	}
@@ -267,6 +355,10 @@ func ToggleComplete(r *web.Request) *web.Response {
 		}
 
 		lockedTodo := rows[0]
+		unitIDs, err := lockedAccessibleUnitIDs(ctx, user)
+		if err != nil {
+			return err
+		}
 		if !todoIsAccessible(lockedTodo, user, unitIDs) {
 			inScope = false
 			return nil
@@ -330,12 +422,31 @@ func scopedTodos(r *web.Request, user *models.User) (*model.Builder[models.Todo]
 	}), nil
 }
 
-func accessibleUnitIDs(r *web.Request, user *models.User) ([]int64, error) {
+func accessibleUnitIDs(ctx context.Context, user *models.User) ([]int64, error) {
 	if user.IsSuperAdmin {
 		return nil, nil
 	}
 
-	return db.Table("user_units").WhereEq("user_id", user.ID).Pluck[int64](r, "unit_id")
+	return db.Table("user_units").WhereEq("user_id", user.ID).Pluck[int64](ctx, "unit_id")
+}
+
+// Keep write-time checks aligned with health-go's direct-membership policy;
+// legacy descendant and session-selected-unit scopes are deliberately not imported.
+func lockedAccessibleUnitIDs(ctx context.Context, user *models.User) ([]int64, error) {
+	if user.IsSuperAdmin {
+		return nil, nil
+	}
+
+	return db.Table("user_units").WhereEq("user_id", user.ID).LockForUpdate().Pluck[int64](ctx, "unit_id")
+}
+
+func unitIDInScope(unitID int64, unitIDs []int64) bool {
+	for _, accessibleUnitID := range unitIDs {
+		if unitID == accessibleUnitID {
+			return true
+		}
+	}
+	return false
 }
 
 func todoIsAccessible(todo models.Todo, user *models.User, unitIDs []int64) bool {
@@ -345,12 +456,7 @@ func todoIsAccessible(todo models.Todo, user *models.User, unitIDs []int64) bool
 	if user.IsSuperAdmin {
 		return true
 	}
-	for _, unitID := range unitIDs {
-		if *todo.UnitID == unitID {
-			return true
-		}
-	}
-	return false
+	return unitIDInScope(*todo.UnitID, unitIDs)
 }
 
 func parseBoundedQueryInt(field, value string, min, max int) (int, *web.Response) {

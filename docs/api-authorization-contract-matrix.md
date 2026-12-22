@@ -146,3 +146,7 @@
 ## منابع و محدوده
 
 منبع legacy فقط `/workspace/h-dashboard` و target فقط `/workspace/health-go` بوده است. این سند در `/workspace/health-go/docs/api-authorization-contract-matrix.md` ایجاد شده و هیچ فایلی در `/workspace/h-dashboard` تغییر نکرده است.
+
+## یادداشت پایش Todo write
+
+چهار مسیر نوشتن Todo در health-go اکنون در transaction، ردیف هدف را قفل و scope را دوباره بررسی می‌کنند؛ برای ایجاد، واحد مقصد قفل می‌شود. بررسی مجدد فقط از عضویت مستقیم `user_units`، دسترسی نامحدود superadmin، و قاعدهٔ فعلی مالکیت Todo بدون واحد استفاده می‌کند. دامنهٔ descendant یا واحد انتخاب‌شده در session از legacy وارد نشده است؛ این تغییر هم‌ارزی scope با legacy را ادعا نمی‌کند. آزمون‌های Store و مسیرهای update/delete/toggle در `tests/feature/todos_test.go` و `tests/feature/todo_read_write_test.go` قرارداد موجود را پوشش می‌دهند.
