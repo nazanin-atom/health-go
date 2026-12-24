@@ -147,6 +147,55 @@ func TestTicketAssigneeScopeAndLifecycleTransitions(t *testing.T) {
 	client.WithToken(writeToken).PostJSON("/api/tickets/"+itoa(ticket.ID)+"/assign", map[string]any{"assignee_id": actor.ID}).AssertUnprocessable()
 }
 
+func TestTicketAssignClearsAcceptedAtAndSkipsRepeatedForwardedWrite(t *testing.T) {
+	client := tests.New(t)
+	actor, _ := createAPITokenUser(t, client)
+	assignee := client.Create(factories.User)
+	unit := client.Create(factories.Unit)
+	assignUserToUnit(t, client, actor.ID, unit.ID)
+	assignUserToUnit(t, client, assignee.ID, unit.ID)
+	ticket := createTicketRecord(t, client, unit.ID, actor.ID, "Reassign accepted ticket")
+	acceptedAt := time.Date(2026, time.December, 23, 9, 0, 0, 0, time.UTC)
+	if _, err := db.Table("tickets").WhereEq("id", ticket.ID).Update(client.Context(), db.Values{
+		"status":              models.TicketStatusAccepted,
+		"current_assignee_id": assignee.ID,
+		"accepted_at":         acceptedAt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	token := issueTicketTestToken(t, client, actor, models.APITokenAbilityTicketsWrite)
+	path := "/api/tickets/" + itoa(ticket.ID) + "/assign"
+
+	client.WithToken(token).PostJSON(path, map[string]any{"assignee_id": assignee.ID}).
+		AssertOK().AssertJSONPath("data.status", models.TicketStatusForwarded)
+	afterReassign, err := model.Query[models.Ticket]().Find(client.Context(), ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterReassign.AcceptedAt != nil {
+		t.Fatalf("assign should clear accepted_at, got %v", *afterReassign.AcceptedAt)
+	}
+
+	if _, err := db.Table("tickets").WhereEq("id", ticket.ID).Update(client.Context(), db.Values{
+		"updated_at": time.Date(2020, time.January, 2, 3, 4, 5, 0, time.UTC),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	beforeNoop, err := model.Query[models.Ticket]().Find(client.Context(), ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.WithToken(token).PostJSON(path, map[string]any{"assignee_id": assignee.ID}).
+		AssertOK().AssertJSONPath("data.status", models.TicketStatusForwarded)
+	afterNoop, err := model.Query[models.Ticket]().Find(client.Context(), ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !afterNoop.UpdatedAt.Equal(beforeNoop.UpdatedAt) {
+		t.Fatalf("repeating the same forwarded assignment must not write: updated_at changed from %v to %v", beforeNoop.UpdatedAt, afterNoop.UpdatedAt)
+	}
+}
+
 func TestTicketAcceptAndCompleteRequireValidPriorStates(t *testing.T) {
 	client := tests.New(t)
 	assignee, _ := createAPITokenUser(t, client)

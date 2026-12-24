@@ -297,12 +297,15 @@ func Assign(r *web.Request) *web.Response {
 	if !allowed {
 		return web.Abort(http.StatusForbidden)
 	}
-	updated, response := mutateTicket(r, ticket.ID, func(locked *models.Ticket) error {
+	updated, response := mutateTicketWithNoop(r, ticket.ID, func(locked *models.Ticket) error {
 		if locked.IsClosed() {
 			return errClosed
 		}
 		return nil
-	}, "current_assignee_id", assignee.ID, "status", models.TicketStatusForwarded)
+	}, func(locked *models.Ticket) bool {
+		return locked.Status == models.TicketStatusForwarded &&
+			locked.CurrentAssigneeID != nil && *locked.CurrentAssigneeID == assignee.ID
+	}, "current_assignee_id", assignee.ID, "status", models.TicketStatusForwarded, "accepted_at", nil)
 	if response != nil {
 		return response
 	}
@@ -389,6 +392,10 @@ func lockTicket(ctx context.Context, id int64) (models.Ticket, bool, error) {
 }
 
 func mutateTicket(r *web.Request, id int64, mutate func(*models.Ticket) error, values ...any) (models.Ticket, *web.Response) {
+	return mutateTicketWithNoop(r, id, mutate, nil, values...)
+}
+
+func mutateTicketWithNoop(r *web.Request, id int64, mutate func(*models.Ticket) error, noop func(*models.Ticket) bool, values ...any) (models.Ticket, *web.Response) {
 	var updated models.Ticket
 	err := db.Transaction(r, func(ctx context.Context) error {
 		locked, found, err := lockTicket(ctx, id)
@@ -397,6 +404,10 @@ func mutateTicket(r *web.Request, id int64, mutate func(*models.Ticket) error, v
 		}
 		if err := mutate(&locked); err != nil {
 			return err
+		}
+		if noop != nil && noop(&locked) {
+			updated = locked
+			return nil
 		}
 		changes := db.Values{}
 		for i := 0; i < len(values); i += 2 {
