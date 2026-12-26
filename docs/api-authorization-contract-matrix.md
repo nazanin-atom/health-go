@@ -27,6 +27,18 @@
 | POST `/api/token/refresh` | Bearer token فعلی؛ فقط در ۶۰ دقیقهٔ پایانی lifetime؛ زنجیرهٔ token با row lock و transaction می‌چرخد و abilities از دسترسی فعلی حساب ساخته می‌شوند. replay یک rotated token معتبر، فقط همان family را با پاسخ عمومی 401 می‌بندد؛ replay پس از expiry family را نمی‌بندد. | POST `/api/token/refresh` | target همان policy زمانی را روی lifetime موجود ۳۰روزه اعمال می‌کند؛ replacement به‌مدت ۳۰ روز از زمان refresh معتبر است، family را به ارث می‌برد و فقط abilities قبلیِ هنوز grantپذیر را نگه می‌دارد؛ body هیچ grantی اضافه نمی‌کند. tokenهای قدیمی در migration به familyهای جداگانه backfill می‌شوند. legacy: `h-dashboard/routes/api.php`, `app/Support/ApiTokenFamilies.php`, `tests/Feature/ApiTokenRefreshTest.php`, `ApiTokenReuseTest.php`; target: `health-go/routes/api.go`, `handlers/apitokens/apitokens.go`, `models/api_token.go`, `database/migrations/2026_12_19_000000_add_api_token_families.go`, `tests/feature/api_token_refresh_test.go` |
 | POST `/api/logout` | token فعلی Sanctum را حذف می‌کند و 204 برمی‌گرداند؛ token دوم 401 می‌شود | DELETE `/api/tokens/current` | target حذف token جاری را با Bearer hash/user scope انجام می‌دهد و 204 می‌دهد؛ method و URI متفاوت‌اند. legacy: `h-dashboard/routes/api.php:87-105`; target: `health-go/routes/api.go:32`, `handlers/apitokens/apitokens.go:135-146` |
 
+## قرارداد پنل وب و API مدیریت حساب
+
+این مسیرهای جدید به شمارش تطبیق endpointهای legacy بالا اضافه نمی‌شوند؛ آن‌ها جریان رابط health-go را به API احرازشده متصل می‌کنند.
+
+| روش و مسیر health-go | احراز و مجوز | ورودی و پاسخ | محدودیت و ارجاع |
+|---|---|---|---|
+| GET `/dashboard`, GET `/admin/users` | نشست وب احرازشده؛ مسیر دوم علاوه بر آن `ManageUsers` (فقط superadmin) را می‌سنجد | هر دو صفحهٔ Inertia مشترک `Panel` را با نام، مجوزهای نمایشی و بخش آغازین رندر می‌کنند؛ دادهٔ domain از API بارگیری می‌شود | `routes/web.go`, `handlers/dashboard/dashboard.go`, `handlers/adminusers/adminusers.go` |
+| POST `/session/api-token` | نشست وب احرازشده؛ abilityها از مجوز فعلی همان کاربر تعیین می‌شوند، ورودی نمی‌تواند scope اضافه کند | 201 شامل Bearer token، abilityهای مجاز و زمان انقضا | ۳۰ روز اعتبار؛ حداکثر ۱۰ صدور در دقیقه برای کاربر؛ پاسخ `NoStore`; `routes/web.go`, `handlers/apitokens/apitokens.go`, `tests/feature/adminusers_api_test.go` |
+| GET `/api/admin/users` | Bearer token معتبر و `ManageUsers`؛ فقط superadmin | حداکثر ۱۰۰ کاربر، نزولی بر پایهٔ ID؛ هر resource فقط `{id,name,is_super_admin}` | ایمیل، کد ملی، موبایل، زمان‌ها و سایر فیلدهای مدل عمداً حذف‌اند؛ `routes/api.go`, `handlers/adminusers/adminusers.go`, `tests/feature/adminusers_api_test.go` |
+| POST `/api/admin/users` | Bearer token و `ManageUsers`; rate limit ۱۰ درخواست در دقیقه | name الزامی؛ national ID نرمال‌شده، ۱۰ رقم و checksum معتبر و یکتا؛ mobile اختیاری و فقط قالبی؛ گذرواژه حداقل ۱۲ نویسه و تأییدشده؛ 201 با همان resource حداقلی | حساب جدید superadmin نیست؛ `routes/api.go`, `handlers/adminusers/adminusers.go`, `tests/feature/adminusers_api_test.go` |
+| DELETE `/api/tokens/current` و POST `/logout` | logout از UI ابتدا توکن Bearer را لغو می‌کند، سپس نشست وب را پایان می‌دهد | حذف Bearer family با 204؛ پایان نشست با redirect وب | اگر revoke API در دسترس نباشد، UI همچنان logout وب را انجام می‌دهد؛ `resources/js/api.ts`, `resources/js/pages/Panel.tsx`, `routes/web.go`, `routes/api.go` |
+
 ## قواعد خواندن و وضعیت پوشش
 
 - **کامل:** شواهد route/handler/test برای بخش ذکرشده در target وجود دارد؛ کامل بودن endpoint-level الزاماً به معنای parity کامل legacy نیست.

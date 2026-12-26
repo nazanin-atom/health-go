@@ -21,7 +21,7 @@ func TestSuperAdminCanCreateUsersWhoCanLogIn(t *testing.T) {
 
 	client.ActingAs(&superAdmin).Get("/admin/users").
 		AssertOK().
-		AssertInertia("Admin/Users/Index")
+		AssertInertia("Panel")
 
 	client.ActingAs(&superAdmin).Post("/admin/users", url.Values{
 		"name":                  {"Mehdi"},
@@ -43,7 +43,7 @@ func TestSuperAdminCanCreateUsersWhoCanLogIn(t *testing.T) {
 		"national_id": {validNationalID},
 		"password":    {password},
 	}).AssertRedirect("/dashboard")
-	client.Get("/dashboard").AssertOK().AssertInertia("Dashboard").AssertProp("name", "Mehdi")
+	client.Get("/dashboard").AssertOK().AssertInertia("Panel").AssertProp("name", "Mehdi")
 	client.Post("/logout", url.Values{}).AssertRedirect("/login")
 }
 

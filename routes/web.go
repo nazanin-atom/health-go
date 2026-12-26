@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/adminusers"
+	"app/handlers/apitokens"
 	"app/handlers/dashboard"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
@@ -28,6 +29,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Post("/logout", sessions.Destroy).Name("logout")
+		route.Post("/session/api-token", apitokens.Bootstrap).
+			Name("session.api-token").
+			Middleware(appmiddleware.NoStore{}, middleware.ThrottlePerMinute(10).WithBucket("web-api-token-bootstrap"))
 
 		route.Get("/admin/users", adminusers.Index).Name("admin.users.index")
 		route.Post("/admin/users", adminusers.Store).

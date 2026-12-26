@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/dashboard"
 	"app/models"
 	"app/support/mobile"
 	"app/support/nationalid"
@@ -20,6 +21,12 @@ type CreateUser struct {
 	Mobile               *string `json:"mobile"`
 	Password             string  `json:"password"`
 	PasswordConfirmation string  `json:"password_confirmation"`
+}
+
+type UserSummary struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	IsSuperAdmin bool   `json:"is_super_admin"`
 }
 
 func (CreateUser) Authorize(r *web.Request) error {
@@ -46,12 +53,24 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	users, err := model.Query[models.User]().OrderByDesc("id").Limit(100).Get(r)
+	return dashboard.Panel(r, "users")
+}
+
+func APIIndex(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.ManageUsers()); err != nil {
+		return web.Fail(err)
+	}
+
+	list, err := model.Query[models.User]().OrderByDesc("id").Limit(100).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Admin/Users/Index", inertia.Props{"users": users})
+	users := make([]UserSummary, 0, len(list))
+	for _, user := range list {
+		users = append(users, summary(user))
+	}
+	return web.JSON(map[string]any{"data": users})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -60,9 +79,37 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	hashed, err := hash.Make(r, form.Password)
+	if _, err := create(r, &form); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "حساب کاربری با موفقیت ساخته شد.")
+
+	return web.RedirectRoute("admin.users.index")
+}
+
+func APIStore(r *web.Request) *web.Response {
+	form, err := r.Validate[CreateUser]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	user, err := create(r, &form)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Created(map[string]any{"data": summary(*user)})
+}
+
+func summary(user models.User) UserSummary {
+	return UserSummary{ID: user.ID, Name: user.Name, IsSuperAdmin: user.IsSuperAdmin}
+}
+
+func create(r *web.Request, form *CreateUser) (*models.User, error) {
+	hashed, err := hash.Make(r, form.Password)
+	if err != nil {
+		return nil, err
 	}
 
 	nationalID := form.NationalID
@@ -74,10 +121,8 @@ func Store(r *web.Request) *web.Response {
 		IsSuperAdmin: false,
 	}
 	if err := model.Create(r, &user); err != nil {
-		return web.Fail(err)
+		return nil, err
 	}
 
-	inertia.Flash(r, "toast", "حساب کاربری با موفقیت ساخته شد.")
-
-	return web.RedirectRoute("admin.users.index")
+	return &user, nil
 }

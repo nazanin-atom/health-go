@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/adminusers"
 	"app/handlers/apitokens"
 	"app/handlers/calendarpermissions"
 	"app/handlers/hardware"
@@ -37,6 +38,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	notificationThrottle := middleware.ThrottlePerMinute(60).WithBucket("api-user")
 	api.Post("/token/refresh", apitokens.Refresh).Name("api.token.refresh")
 	api.Get("/me", profile.Show).Name("api.me")
+	api.Get("/admin/users", adminusers.APIIndex).Name("api.admin.users.index")
+	api.Post("/admin/users", adminusers.APIStore).Name("api.admin.users.store").Middleware(appmiddleware.NormalizeNationalID{}, middleware.ThrottlePerMinute(10).WithBucket("api-admin-user-creation"))
 	api.Get("/persons", persons.Index).Name("api.persons.index")
 	api.Get("/persons/{person}", persons.Show).Name("api.persons.show")
 	api.Post("/persons", persons.Store).Name("api.persons.store")

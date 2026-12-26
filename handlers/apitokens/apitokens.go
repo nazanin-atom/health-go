@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -133,6 +134,47 @@ func Store(r *web.Request) *web.Response {
 		"access_token": rawToken,
 		"token_type":   "Bearer",
 		"abilities":    token.Abilities.V,
+		"expires_at":   token.ExpiresAt,
+		"expires_in":   int64(tokenLifetime.Seconds()),
+	})
+}
+
+func Bootstrap(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(http.StatusUnauthorized)
+	}
+	if _, err := rate.Attempt(r, "web-api-token-bootstrap:user:"+fmt.Sprint(user.ID), rate.PerMinute(10)); err != nil {
+		return web.Fail(err)
+	}
+
+	abilities := make([]string, 0, len(supportedAbilities))
+	for _, ability := range supportedAbilities {
+		if user.CanIssueAPITokenAbility(ability) {
+			abilities = append(abilities, ability)
+		}
+	}
+	rawToken, err := newToken()
+	if err != nil {
+		return web.Fail(err)
+	}
+	familyID, err := newFamilyID()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	token := models.APIToken{
+		UserID: user.ID, TokenHash: tokenHash(rawToken), FamilyID: familyID,
+		Abilities: db.NewJSON(abilities), ExpiresAt: date.Now(r).Add(tokenLifetime),
+	}
+	if err := model.Create(r, &token); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Created(map[string]any{
+		"access_token": rawToken,
+		"token_type":   "Bearer",
+		"abilities":    abilities,
 		"expires_at":   token.ExpiresAt,
 		"expires_in":   int64(tokenLifetime.Seconds()),
 	})
