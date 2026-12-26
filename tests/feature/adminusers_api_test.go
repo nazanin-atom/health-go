@@ -1,7 +1,10 @@
 package feature_test
 
 import (
+	"strconv"
 	"testing"
+
+	"go.laravel.com/db"
 
 	"app/database/factories"
 	"app/models"
@@ -42,6 +45,41 @@ func TestPanelBootstrapRequiresWebSessionAndScopesAbilities(t *testing.T) {
 		}
 	}
 	client.WithToken(token.AccessToken).GetJSON("/api/admin/users").AssertForbidden()
+}
+
+func TestPanelSessionTokenManagesZabbixGrantOnlyForSuperadmins(t *testing.T) {
+	client := tests.New(t)
+	target := client.Create(factories.User)
+	admin := client.Create(factories.User.State(factories.SuperAdmin))
+	adminBootstrap := client.ActingAs(&admin).PostJSON("/session/api-token", map[string]any{}).AssertCreated()
+	adminToken := adminBootstrap.JSON[struct {
+		AccessToken string `json:"access_token"`
+	}]().AccessToken
+	path := "/api/admin/users/" + strconv.FormatInt(target.ID, 10) + "/zabbix-permission"
+
+	adminAPI := client.WithToken(adminToken)
+	adminAPI.GetJSON(path).
+		AssertOK().
+		AssertJSONPath("data.can_access_zabbix", false).
+		AssertJSONPath("data.effective_zabbix_access", false)
+	adminAPI.PutJSON(path, map[string]any{"can_access_zabbix": true}).
+		AssertOK().
+		AssertJSONPath("data.can_access_zabbix", true).
+		AssertJSONPath("data.effective_zabbix_access", true)
+	adminAPI.PutJSON(path, map[string]any{"can_access_zabbix": false}).
+		AssertOK().
+		AssertJSONPath("data.can_access_zabbix", false).
+		AssertJSONPath("data.effective_zabbix_access", false)
+
+	user := client.Create(factories.User)
+	userBootstrap := client.ActingAs(&user).PostJSON("/session/api-token", map[string]any{}).AssertCreated()
+	userToken := userBootstrap.JSON[struct {
+		AccessToken string `json:"access_token"`
+	}]().AccessToken
+	userAPI := client.WithToken(userToken)
+	userAPI.GetJSON(path).AssertForbidden()
+	userAPI.PutJSON(path, map[string]any{"can_access_zabbix": true}).AssertForbidden()
+	client.AssertDatabaseHas("users", db.Values{"id": target.ID, "can_access_zabbix": false})
 }
 
 func TestAdminUserManagementAPIListsAndCreatesWithoutSensitiveFields(t *testing.T) {

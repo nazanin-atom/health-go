@@ -18,6 +18,11 @@ type CalendarPermission = {
     can_access_calendar: boolean;
     effective_calendar_access: boolean;
 };
+type ZabbixPermission = {
+    user_id: number;
+    can_access_zabbix: boolean;
+    effective_zabbix_access: boolean;
+};
 type PanelSection =
     | 'overview'
     | 'users'
@@ -27,7 +32,8 @@ type PanelSection =
     | 'todos'
     | 'hr'
     | 'reports'
-    | 'calendar-access';
+    | 'calendar-access'
+    | 'zabbix-access';
 
 const labels: Record<PanelSection, string> = {
     overview: 'نمای کلی',
@@ -39,6 +45,7 @@ const labels: Record<PanelSection, string> = {
     hr: 'منابع انسانی',
     reports: 'گزارش‌ها',
     'calendar-access': 'دسترسی تقویم',
+    'zabbix-access': 'دسترسی Zabbix',
 };
 
 function rowsFrom(value: unknown): RecordRow[] {
@@ -109,6 +116,9 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
     const [calendarUsers, setCalendarUsers] = useState<CalendarUser[]>([]);
     const [selectedCalendarUserId, setSelectedCalendarUserId] = useState<number | null>(null);
     const [calendarPermission, setCalendarPermission] = useState<CalendarPermission | null>(null);
+    const [zabbixUsers, setZabbixUsers] = useState<CalendarUser[]>([]);
+    const [selectedZabbixUserId, setSelectedZabbixUserId] = useState<number | null>(null);
+    const [zabbixPermission, setZabbixPermission] = useState<ZabbixPermission | null>(null);
     const [userForm, setUserForm] = useState({
         name: '',
         national_id: '',
@@ -168,6 +178,22 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                         `/admin/users/${selectedUserId}/calendar-permission`,
                     );
                     setCalendarPermission(result.data);
+                }
+                setRecords([]);
+            } else if (nextSection === 'zabbix-access') {
+                const users = rowsFrom(await api<Envelope>('/admin/users')) as CalendarUser[];
+                setZabbixUsers(users);
+                const selectedUserId = users.some((user) => user.id === selectedZabbixUserId)
+                    ? selectedZabbixUserId
+                    : (users[0]?.id ?? null);
+                setSelectedZabbixUserId(selectedUserId);
+                if (selectedUserId === null) {
+                    setZabbixPermission(null);
+                } else {
+                    const result = await api<{ data: ZabbixPermission }>(
+                        `/admin/users/${selectedUserId}/zabbix-permission`,
+                    );
+                    setZabbixPermission(result.data);
                 }
                 setRecords([]);
             } else if (nextSection === 'units') {
@@ -287,6 +313,41 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
             setNotice(canAccessCalendar ? 'دسترسی تقویم از API اعطا شد.' : 'دسترسی تقویم از API لغو شد.');
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'به‌روزرسانی مجوز تقویم ناموفق بود.');
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    async function selectZabbixUser(userId: number) {
+        setSelectedZabbixUserId(userId);
+        setZabbixPermission(null);
+        setLoading(true);
+        setError('');
+        setNotice('');
+        try {
+            const result = await api<{ data: ZabbixPermission }>(`/admin/users/${userId}/zabbix-permission`);
+            setZabbixPermission(result.data);
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'دریافت مجوز Zabbix ناموفق بود.');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function updateZabbixPermission(canAccessZabbix: boolean) {
+        if (selectedZabbixUserId === null) return;
+        setSubmitting(true);
+        setError('');
+        setNotice('');
+        try {
+            await api(`/admin/users/${selectedZabbixUserId}/zabbix-permission`, {
+                method: 'PUT',
+                body: { can_access_zabbix: canAccessZabbix },
+            });
+            await load('zabbix-access');
+            setNotice(canAccessZabbix ? 'دسترسی Zabbix از API اعطا شد.' : 'دسترسی Zabbix از API لغو شد.');
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'به‌روزرسانی مجوز Zabbix ناموفق بود.');
         } finally {
             setSubmitting(false);
         }
@@ -540,6 +601,84 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                                         {loading
                                             ? 'در حال دریافت وضعیت مجوز از API…'
                                             : calendarUsers.length === 0
+                                              ? 'کاربری برای مدیریت وجود ندارد.'
+                                              : 'کاربری را برای مشاهدهٔ مجوز انتخاب کنید.'}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {section === 'zabbix-access' && isSuperAdmin && (
+                            <div className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                <div className="grid gap-2 sm:max-w-xl">
+                                    <label htmlFor="zabbix-user" className="font-semibold">
+                                        انتخاب کاربر
+                                    </label>
+                                    <select
+                                        id="zabbix-user"
+                                        value={selectedZabbixUserId ?? ''}
+                                        disabled={loading || submitting || zabbixUsers.length === 0}
+                                        onChange={(event) => {
+                                            const userId = Number(event.target.value);
+                                            if (Number.isSafeInteger(userId) && userId > 0) {
+                                                void selectZabbixUser(userId);
+                                            }
+                                        }}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:opacity-60"
+                                    >
+                                        {zabbixUsers.map((user) => (
+                                            <option key={user.id} value={user.id}>
+                                                {user.name}
+                                                {user.is_super_admin ? ' (سوپرادمین)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {zabbixPermission ? (
+                                    <>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <article className="rounded-lg border border-slate-200 bg-white p-4">
+                                                <p className="text-sm text-slate-500">مجوز صریح حساب</p>
+                                                <p className="mt-2 font-bold">
+                                                    {zabbixPermission.can_access_zabbix ? 'فعال' : 'غیرفعال'}
+                                                </p>
+                                            </article>
+                                            <article className="rounded-lg border border-slate-200 bg-white p-4">
+                                                <p className="text-sm text-slate-500">دسترسی مؤثر Zabbix</p>
+                                                <p className="mt-2 font-bold">
+                                                    {zabbixPermission.effective_zabbix_access ? 'فعال' : 'غیرفعال'}
+                                                </p>
+                                            </article>
+                                        </div>
+                                        <p className="text-sm text-slate-600">
+                                            برای همهٔ حساب‌ها، حتی سوپرادمین، grant صریح لازم است. دسترسی APIهای Zabbix
+                                            علاوه بر آن به ability توکن traffic:read نیز نیاز دارد.
+                                        </p>
+                                        <div className="flex flex-wrap gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => void updateZabbixPermission(true)}
+                                                disabled={submitting || loading || zabbixPermission.can_access_zabbix}
+                                                className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-60"
+                                            >
+                                                اعطای دسترسی
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => void updateZabbixPermission(false)}
+                                                disabled={submitting || loading || !zabbixPermission.can_access_zabbix}
+                                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold hover:bg-slate-100 disabled:opacity-60"
+                                            >
+                                                لغو مجوز صریح
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <p className="text-sm text-slate-600">
+                                        {loading
+                                            ? 'در حال دریافت وضعیت مجوز از API…'
+                                            : zabbixUsers.length === 0
                                               ? 'کاربری برای مدیریت وجود ندارد.'
                                               : 'کاربری را برای مشاهدهٔ مجوز انتخاب کنید.'}
                                     </p>
