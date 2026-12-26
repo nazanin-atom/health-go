@@ -12,7 +12,22 @@ interface Props {
 
 type RecordRow = Record<string, unknown>;
 type Envelope = { data?: unknown; meta?: Record<string, unknown> };
-type PanelSection = 'overview' | 'users' | 'units' | 'hardware' | 'tickets' | 'todos' | 'hr' | 'reports';
+type CalendarUser = { id: number; name: string; is_super_admin: boolean };
+type CalendarPermission = {
+    user_id: number;
+    can_access_calendar: boolean;
+    effective_calendar_access: boolean;
+};
+type PanelSection =
+    | 'overview'
+    | 'users'
+    | 'units'
+    | 'hardware'
+    | 'tickets'
+    | 'todos'
+    | 'hr'
+    | 'reports'
+    | 'calendar-access';
 
 const labels: Record<PanelSection, string> = {
     overview: 'نمای کلی',
@@ -23,6 +38,7 @@ const labels: Record<PanelSection, string> = {
     todos: 'کارها',
     hr: 'منابع انسانی',
     reports: 'گزارش‌ها',
+    'calendar-access': 'دسترسی تقویم',
 };
 
 function rowsFrom(value: unknown): RecordRow[] {
@@ -90,6 +106,9 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [calendarUsers, setCalendarUsers] = useState<CalendarUser[]>([]);
+    const [selectedCalendarUserId, setSelectedCalendarUserId] = useState<number | null>(null);
+    const [calendarPermission, setCalendarPermission] = useState<CalendarPermission | null>(null);
     const [userForm, setUserForm] = useState({
         name: '',
         national_id: '',
@@ -135,6 +154,22 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                 setRecords([]);
             } else if (nextSection === 'users') {
                 setRecords(rowsFrom(await api<Envelope>('/admin/users')));
+            } else if (nextSection === 'calendar-access') {
+                const users = rowsFrom(await api<Envelope>('/admin/users')) as CalendarUser[];
+                setCalendarUsers(users);
+                const selectedUserId = users.some((user) => user.id === selectedCalendarUserId)
+                    ? selectedCalendarUserId
+                    : (users[0]?.id ?? null);
+                setSelectedCalendarUserId(selectedUserId);
+                if (selectedUserId === null) {
+                    setCalendarPermission(null);
+                } else {
+                    const result = await api<{ data: CalendarPermission }>(
+                        `/admin/users/${selectedUserId}/calendar-permission`,
+                    );
+                    setCalendarPermission(result.data);
+                }
+                setRecords([]);
             } else if (nextSection === 'units') {
                 setRecords(rowsFrom(await api<Envelope>('/units')));
             } else if (nextSection === 'hardware') {
@@ -219,6 +254,41 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
             await load('todos');
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'به‌روزرسانی کار ناموفق بود.');
+        }
+    }
+
+    async function selectCalendarUser(userId: number) {
+        setSelectedCalendarUserId(userId);
+        setCalendarPermission(null);
+        setLoading(true);
+        setError('');
+        setNotice('');
+        try {
+            const result = await api<{ data: CalendarPermission }>(`/admin/users/${userId}/calendar-permission`);
+            setCalendarPermission(result.data);
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'دریافت مجوز تقویم ناموفق بود.');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function updateCalendarPermission(canAccessCalendar: boolean) {
+        if (selectedCalendarUserId === null) return;
+        setSubmitting(true);
+        setError('');
+        setNotice('');
+        try {
+            await api(`/admin/users/${selectedCalendarUserId}/calendar-permission`, {
+                method: 'PUT',
+                body: { can_access_calendar: canAccessCalendar },
+            });
+            await load('calendar-access');
+            setNotice(canAccessCalendar ? 'دسترسی تقویم از API اعطا شد.' : 'دسترسی تقویم از API لغو شد.');
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'به‌روزرسانی مجوز تقویم ناموفق بود.');
+        } finally {
+            setSubmitting(false);
         }
     }
 
@@ -393,6 +463,88 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                                     افزودن واحد با API
                                 </button>
                             </form>
+                        )}
+
+                        {section === 'calendar-access' && isSuperAdmin && (
+                            <div className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                <div className="grid gap-2 sm:max-w-xl">
+                                    <label htmlFor="calendar-user" className="font-semibold">
+                                        انتخاب کاربر
+                                    </label>
+                                    <select
+                                        id="calendar-user"
+                                        value={selectedCalendarUserId ?? ''}
+                                        disabled={loading || calendarUsers.length === 0}
+                                        onChange={(event) => {
+                                            const userId = Number(event.target.value);
+                                            if (Number.isSafeInteger(userId) && userId > 0) {
+                                                void selectCalendarUser(userId);
+                                            }
+                                        }}
+                                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:opacity-60"
+                                    >
+                                        {calendarUsers.map((user) => (
+                                            <option key={user.id} value={user.id}>
+                                                {user.name}
+                                                {user.is_super_admin ? ' (سوپرادمین)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {calendarPermission ? (
+                                    <>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <article className="rounded-lg border border-slate-200 bg-white p-4">
+                                                <p className="text-sm text-slate-500">مجوز صریح حساب</p>
+                                                <p className="mt-2 font-bold">
+                                                    {calendarPermission.can_access_calendar ? 'فعال' : 'غیرفعال'}
+                                                </p>
+                                            </article>
+                                            <article className="rounded-lg border border-slate-200 bg-white p-4">
+                                                <p className="text-sm text-slate-500">دسترسی مؤثر</p>
+                                                <p className="mt-2 font-bold">
+                                                    {calendarPermission.effective_calendar_access ? 'فعال' : 'غیرفعال'}
+                                                </p>
+                                            </article>
+                                        </div>
+                                        <p className="text-sm text-slate-600">
+                                            دسترسی مؤثر سوپرادمین همیشه فعال است؛ این کنترل فقط مجوز صریح حساب را تغییر
+                                            می‌دهد.
+                                        </p>
+                                        <div className="flex flex-wrap gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => void updateCalendarPermission(true)}
+                                                disabled={
+                                                    submitting || loading || calendarPermission.can_access_calendar
+                                                }
+                                                className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-60"
+                                            >
+                                                اعطای دسترسی
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => void updateCalendarPermission(false)}
+                                                disabled={
+                                                    submitting || loading || !calendarPermission.can_access_calendar
+                                                }
+                                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold hover:bg-slate-100 disabled:opacity-60"
+                                            >
+                                                لغو مجوز صریح
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <p className="text-sm text-slate-600">
+                                        {loading
+                                            ? 'در حال دریافت وضعیت مجوز از API…'
+                                            : calendarUsers.length === 0
+                                              ? 'کاربری برای مدیریت وجود ندارد.'
+                                              : 'کاربری را برای مشاهدهٔ مجوز انتخاب کنید.'}
+                                    </p>
+                                )}
+                            </div>
                         )}
 
                         {section === 'overview' && summary.length > 0 && (

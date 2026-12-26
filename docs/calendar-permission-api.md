@@ -1,10 +1,12 @@
 # Calendar permission administration API
 
-The pilot exposes an API-only bridge for translating legacy calendar grants into the explicit `users.can_access_calendar` flag. No frontend or admin-panel UI is included.
+The pilot exposes an API bridge for translating legacy calendar grants into the explicit `users.can_access_calendar` flag. The superadmin web panel includes a small management flow that reads and updates this grant through the authenticated API client.
 
 ## Endpoints
 
 Both endpoints require a valid Bearer token and `is_super_admin=true` on the authenticated account.
+
+In the web panel, a superadmin selects a user from the minimal `/api/admin/users` list, then reads that user's grant from the `GET` endpoint below. The interface shows both the explicit account flag and effective access; grant and revoke actions send only `can_access_calendar` to the `PUT` endpoint and reload the selected user's state afterward. Authorization and permission semantics remain enforced by the API.
 
 - `GET /api/admin/users/{user}/calendar-permission` reads the target account's explicit and effective access.
 - `PUT /api/admin/users/{user}/calendar-permission` sets the explicit grant. The JSON body must include a boolean `can_access_calendar` value:
