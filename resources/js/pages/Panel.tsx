@@ -127,6 +127,8 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
         password_confirmation: '',
     });
     const [unitName, setUnitName] = useState('');
+    const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
+    const [editingUnitName, setEditingUnitName] = useState('');
 
     async function load(nextSection = section) {
         setLoading(true);
@@ -269,6 +271,26 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
             await load('units');
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'ساخت واحد ناموفق بود.');
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    async function renameUnit(unitId: string) {
+        setSubmitting(true);
+        setError('');
+        setNotice('');
+        try {
+            await api(`/units/${encodeURIComponent(unitId)}`, {
+                method: 'PUT',
+                body: { name: editingUnitName },
+            });
+            setEditingUnitId(null);
+            setEditingUnitName('');
+            await load('units');
+            setNotice('نام واحد از طریق API به‌روزرسانی شد.');
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'تغییر نام واحد ناموفق بود.');
         } finally {
             setSubmitting(false);
         }
@@ -742,6 +764,9 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                                             {section === 'todos' && (
                                                 <th className="border-b border-slate-200 px-4 py-3">عملیات</th>
                                             )}
+                                            {section === 'units' && isSuperAdmin && (
+                                                <th className="border-b border-slate-200 px-4 py-3">عملیات</th>
+                                            )}
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -756,11 +781,28 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                                             >
                                                 {sectionColumns.map((column) => (
                                                     <td key={column.key} className="px-4 py-3">
-                                                        {section === 'users' && column.key === 'is_super_admin'
-                                                            ? row.is_super_admin
-                                                                ? 'سوپرادمین'
-                                                                : 'کاربر'
-                                                            : nested(row, column.key)}
+                                                        {section === 'units' &&
+                                                        column.key === 'name' &&
+                                                        editingUnitId === String(row.id) ? (
+                                                            <input
+                                                                aria-label={`نام واحد ${String(row.id)}`}
+                                                                required
+                                                                value={editingUnitName}
+                                                                disabled={submitting}
+                                                                onChange={(event) =>
+                                                                    setEditingUnitName(event.target.value)
+                                                                }
+                                                                className="w-full min-w-40 rounded-lg border border-slate-300 bg-white px-3 py-2"
+                                                            />
+                                                        ) : section === 'users' && column.key === 'is_super_admin' ? (
+                                                            row.is_super_admin ? (
+                                                                'سوپرادمین'
+                                                            ) : (
+                                                                'کاربر'
+                                                            )
+                                                        ) : (
+                                                            nested(row, column.key)
+                                                        )}
                                                     </td>
                                                 ))}
                                                 {section === 'todos' && (
@@ -780,12 +822,61 @@ export default function Panel({ name, canManageUsers, isSuperAdmin, section: ini
                                                         </button>
                                                     </td>
                                                 )}
+                                                {section === 'units' && isSuperAdmin && (
+                                                    <td className="px-4 py-3">
+                                                        {typeof row.id === 'string' || typeof row.id === 'number' ? (
+                                                            editingUnitId === String(row.id) ? (
+                                                                <div className="flex gap-2">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => void renameUnit(String(row.id))}
+                                                                        disabled={submitting || loading}
+                                                                        className="rounded-md bg-teal-700 px-3 py-1 font-semibold text-white disabled:opacity-60"
+                                                                    >
+                                                                        ذخیره
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setEditingUnitId(null);
+                                                                            setEditingUnitName('');
+                                                                        }}
+                                                                        disabled={submitting}
+                                                                        className="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-60"
+                                                                    >
+                                                                        انصراف
+                                                                    </button>
+                                                                </div>
+                                                            ) : typeof row.name === 'string' ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setEditingUnitId(String(row.id));
+                                                                        setEditingUnitName(row.name as string);
+                                                                        setError('');
+                                                                        setNotice('');
+                                                                    }}
+                                                                    disabled={submitting || loading}
+                                                                    aria-label={`ویرایش نام واحد ${row.name}`}
+                                                                    className="rounded-md border border-teal-700 px-3 py-1 text-teal-800 hover:bg-teal-50 disabled:opacity-60"
+                                                                >
+                                                                    ویرایش نام
+                                                                </button>
+                                                            ) : null
+                                                        ) : null}
+                                                    </td>
+                                                )}
                                             </tr>
                                         ))}
                                         {records.length === 0 && (
                                             <tr>
                                                 <td
-                                                    colSpan={sectionColumns.length + (section === 'todos' ? 1 : 0)}
+                                                    colSpan={
+                                                        sectionColumns.length +
+                                                        (section === 'todos' || (section === 'units' && isSuperAdmin)
+                                                            ? 1
+                                                            : 0)
+                                                    }
                                                     className="px-4 py-10 text-center text-slate-500"
                                                 >
                                                     {loading ? 'در حال دریافت…' : 'موردی برای نمایش نیست.'}

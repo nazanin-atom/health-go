@@ -96,7 +96,7 @@ func TestSuperAdminCanPartiallyUpdateAndDetachAUnit(t *testing.T) {
 
 	client.WithToken(token).PutJSON(path, map[string]any{"name": "Renamed"}).
 		AssertOK().AssertJSONPath("success", true).AssertJSONPath("data.name", "Renamed").
-		AssertJSONPath("data.parent_id", parent.ID)
+		AssertJSONPath("data.parent_id", parent.ID).AssertJSONPath("data.is_active", true)
 	client.WithToken(token).PutJSON(path, map[string]any{"parent_id": nil}).
 		AssertOK().AssertJSONPath("data.parent_id", nil)
 	client.AssertDatabaseHas("units", db.Values{"id": unit.ID, "name": "Renamed", "parent_id": nil})
